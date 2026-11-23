@@ -812,10 +812,16 @@ Detached writers and pumps suppress inherited execution context. These values gr
 `RemoteTelemetryBinding` is private bootstrap metadata: endpoint/capability arrays are copied on input and output,
 and its string representation is redacted. It is never an observation or provider setting.
 
+`TelemetryFrameCodec` writes a network-order 16-byte producer UUID plus a 32-byte capability, then little-endian
+length-prefixed camel-case primitive JSON. Each frame has one scope, at most 16 items and a 128 KiB encoded payload.
+It checks the declared length before allocation and the 4 KiB notice bound before admitting decoded values. Capability
+header copies are cleared after I/O. Authentication authority stays with the binding issuer, not the codec.
+
 ## Darkspyre.LocalServices.Contracts
 
 The independent contract library contains service installation, ownership and subscription interfaces,
-wire messages and the shared launch/package/result types. It references .NET only. Consumers can use
+wire messages and the shared launch/package/result types. It references .NET and the neutral telemetry value library.
+Consumers can use
 `IServiceConnector`, `IServiceSubscription` and `IServicePlatform` without referencing the implementation,
 Connect, Search or Harness. Existing types retain their namespaces.
 `ServiceProtocolException` preserves the stable `Code` and, when constructed from a reported `ServiceError`, its
@@ -906,10 +912,23 @@ Request deadline `ServiceProtocol.NoDeadlineMilliseconds` (0) means caller/subsc
 drain and shutdown remain effective. Positive request deadlines retain their meaning, and negative values are invalid.
 Transport setup keeps `ConnectDeadline` and the original connector contract.
 
+`TelemetryTransportPump` is the sole background reader of its process ingress and sends only immediately available
+batches partitioned by producer and scope. Its private route entries borrow only that buffer's actual primitive
+publisher for health, verified through the Common implementation boundary; arbitrary ingress implementations and
+plugin/module callbacks are refused. Frames read the same publisher's current loss counts, never sequence-as-loss.
+An issued binding update replaces only that producer's stream. Withdrawal matches the retained prior issued value,
+so stale cleanup cannot remove a replacement. Withdrawal releases the health reference. Failed streams do not reconnect
+or replay business work. Pump startup suppresses invocation execution context; callers never await its frame I/O.
+No scope registry, signal processor, file writer or detached service is created by this transport.
+
 ## Darkspyre.LocalServices.Platform.MacOS, Linux and Windows
 
 Each platform library implements `IServicePlatform` and owns native files, locks, transport and detached
-launch. It references Contracts and Runtime. `build/LocalServices/ServicePlatform.props` selects the
+launch. Its telemetry transport separately implements `ITelemetryTransport` with an ephemeral same-user channel below
+the supplied scratch location, without service discovery/installation. Mac/Linux reuse their private directories,
+short socket addressing and peer-UID checks. Windows reuses the private directory, pipe ACL/name and peer-SID checks.
+The listener owns its endpoint resources; the accepting owner disposes transferred streams. Opaque endpoint bytes are
+private bootstrap data. Capability authentication and telemetry policy remain outside the platform implementation. It references Contracts and Runtime. `build/LocalServices/ServicePlatform.props` selects the
 implementation from the target RID. The runtime and contracts contain no platform selection.
 The libraries build from Common without Harness build imports. The disposable fixture executable lives
 in `tests/Darkspyre.LocalServices.TestBackend`; AgentDSPlugins retains its existing lifecycle tests.

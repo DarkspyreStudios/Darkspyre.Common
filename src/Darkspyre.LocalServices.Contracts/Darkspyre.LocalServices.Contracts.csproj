@@ -10,5 +10,8 @@
     <RepositoryType>git</RepositoryType>
     <RepositoryUrl>https://github.com/DarkspyreStudios/Darkspyre.Common</RepositoryUrl>
   </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="../Darkspyre.Common.Telemetry/Darkspyre.Common.Telemetry.csproj" />
+  </ItemGroup>
   <PropertyGroup><GenerateDocumentationFile>true</GenerateDocumentationFile></PropertyGroup>
 </Project>

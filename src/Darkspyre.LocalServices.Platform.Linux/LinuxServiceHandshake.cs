@@ -17,7 +17,7 @@ internal static class LinuxServiceHandshake
         catch { socket.Dispose(); throw; }
         return await handshake(new NetworkStream(socket, ownsSocket: true)).ConfigureAwait(false);
     }
-    private static void VerifyPeer(Socket socket)
+    internal static void VerifyPeer(Socket socket)
     {
         uint length = 12;
         if (LinuxNative.GetPeerIdentity(socket.SafeHandle, 1, 17, out LinuxNative.PeerCredentials peer, ref length) != 0 || length != 12)

@@ -4,4 +4,7 @@
     <IsPackable>false</IsPackable>
     <Description>Value-only operational telemetry contracts and bounded process ingress.</Description>
   </PropertyGroup>
+  <ItemGroup>
+    <InternalsVisibleTo Include="Darkspyre.LocalServices" />
+  </ItemGroup>
 </Project>
