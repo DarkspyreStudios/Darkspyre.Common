@@ -1,5 +1,6 @@
 <Solution>
   <Folder Name="/src/">
+    <Project Path="src/Darkspyre.Common.Telemetry/Darkspyre.Common.Telemetry.csproj" />
     <Project Path="src/Darkspyre.LocalServices.Contracts/Darkspyre.LocalServices.Contracts.csproj" />
     <Project Path="src/Darkspyre.LocalServices/Darkspyre.LocalServices.csproj" />
     <Project Path="src/Darkspyre.LocalServices.Platform.MacOS/Darkspyre.LocalServices.Platform.MacOS.csproj" />

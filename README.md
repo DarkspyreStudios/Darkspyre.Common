@@ -784,6 +784,26 @@ a `WorkspaceActor`, the acting owner and the trigger, which each log line names.
 `tests/Darkspyre.Common.Workspaces.Tests` runs against the real `git` on PATH, in the same per-process scratch root as
 the Git tests. Each test builds two repositories with bare origins.
 
+## Darkspyre.Common.Telemetry
+
+The independent telemetry library holds sealed primitive observation/correlation records, fixed operational enums,
+a process clock and a bounded process ingress. It references .NET only. It owns no setting, privacy catalogue,
+file writer, retention, read authorization, metric processing or export implementation.
+
+`TelemetryIngressBuffer.Bind` copies authoritative code provenance into a publisher. `TryWrite` accepts only the
+fixed value shape and identifier strings, copies the notice and never waits for storage or a consumer. The queue
+holds at most 2,048 envelopes; a notice encodes to at most 4 KiB. Full admission drops the new notice and preserves
+already queued beginnings. Each publisher exposes monotonically accumulated accepted/dropped/rejected counts.
+Only the collector or a remote forwarding pump consumes `Reader`; it is not a general plugin service, and switching
+that consumer does not discard the process-lifetime buffer. The queue retains no caller formatter, exception,
+callback, request, plugin object or arbitrary attribute payload.
+
+`TelemetryStamp.Capture` pairs UTC with a monotonic reading, its frequency and one process clock identity.
+`TelemetryContextFlow.Enter` copies correlation into `AsyncLocal` and returns a value-only restore lease.
+Detached writers and pumps suppress inherited execution context. These values grant no ownership or read authority.
+`RemoteTelemetryBinding` is private bootstrap metadata: endpoint/capability arrays are copied on input and output,
+and its string representation is redacted. It is never an observation or provider setting.
+
 ## Darkspyre.LocalServices.Contracts
 
 The independent contract library contains service installation, ownership and subscription interfaces,
