@@ -1,0 +1,7 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <Version>$(DarkspyreCommonTelemetryVersion)</Version>
+    <IsPackable>false</IsPackable>
+    <Description>Value-only operational telemetry contracts and bounded process ingress.</Description>
+  </PropertyGroup>
+</Project>
