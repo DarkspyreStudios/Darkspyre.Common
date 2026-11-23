@@ -31,11 +31,27 @@ public sealed class TelemetryIngressBuffer
     /// <summary>The single owner-consumed stream of copied primitive envelopes.</summary>
     public ChannelReader<TelemetryEnvelope> Reader => this.queue.Reader;
 
+    // Only the transport implementation can borrow these known noncollectible health objects (Control d31f8ac4).
+    internal bool OwnsPublisher(Guid producerId, ITelemetryIngress publisher) =>
+        publisher is Publisher bound && bound.Matches(this, producerId);
+
+    internal void RecordTransportLoss(Guid producerId, ITelemetryIngress publisher, int count)
+    {
+        if (publisher is not Publisher bound || !bound.Matches(this, producerId))
+            throw new ArgumentException("The telemetry publisher is not bound to this process ingress.", nameof(publisher));
+        bound.RecordTransportLoss(count);
+    }
+
     private sealed class Publisher(TelemetryIngressBuffer owner, TelemetryProvenance provenance) : ITelemetryIngress
     {
         private long accepted;
         private long dropped;
         private long rejected;
+
+        internal bool Matches(TelemetryIngressBuffer buffer, Guid producerId) =>
+            ReferenceEquals(owner, buffer) && provenance.ProducerId == producerId;
+
+        internal void RecordTransportLoss(int count) => Interlocked.Add(ref this.dropped, count);
 
         public bool TryWrite(TelemetryNotice notice)
         {

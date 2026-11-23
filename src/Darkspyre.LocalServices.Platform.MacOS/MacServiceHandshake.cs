@@ -17,7 +17,7 @@ internal static class MacServiceHandshake
         catch { socket.Dispose(); throw; }
         return await handshake(new NetworkStream(socket, ownsSocket: true)).ConfigureAwait(false);
     }
-    private static void VerifyPeer(Socket socket)
+    internal static void VerifyPeer(Socket socket)
     {
         if (MacNative.GetPeerIdentity(socket.SafeHandle, out uint userId, out _) != 0)
             throw MacNative.Error("getpeereid", Marshal.GetLastPInvokeError());
