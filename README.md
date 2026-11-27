@@ -616,6 +616,7 @@ A Razor class library (`net11.0`, no MAUI) of what every Darkspyre mobile app's 
 | Item | Holds |
 | --- | --- |
 | `MarkdownView` | Renders Markdown as HTML for transcript entries, streaming text and prompt messages |
+| `ITextClipboard` | Native-neutral plain-text clipboard: `WriteAsync(string)` and `ReadAsync()`; no clipboard text is null, empty stays empty, and native refusal/unavailability throws |
 | `wwwroot/mobile.css` | The mobile theme: light and dark colours, `header`, dense `list` and `row`, `empty`, `card`, `button`, `input`, `icon`, `error`, the Markdown styles and the code colours |
 | `Icons/` | `Prompt`, the desktop's Prompts panel icon (`AppIcons.Prompt`), and Lucide icons as inline SVG components (`Camera`, `ChevronLeft`, `ChevronRight`, `Download`, `Folder`, `Image`, `LogIn`, `LogOut`, `MessageSquare`, `Monitor`, `Paperclip`, `RefreshCw`, `Send`, `Settings`, `TriangleAlert`, `X`) drawn in the current text colour; `Class` adds classes after `icon`. `FileKindIcon` (`Kind` of `FileKind` Image, Pdf, Office, Text or Other) draws the attachment file-kind icons from `AttachmentIconPaths`, the artwork the desktop's attachment icons use |
 | `wwwroot/highlight/` | highlight.js 11.11.1, the common-languages build, and its licence |
@@ -680,10 +681,14 @@ blazorWebView.UseDarkspyreLinkPolicy();
 
 ### Behaviour
 
-- **`AddDarkspyreMobile`** adds the Blazor WebView and the platform's `ICredentialStore` for the service name. The
+- **`AddDarkspyreMobile`** adds the Blazor WebView, singleton `ITextClipboard` backed by `MauiTextClipboard`, and the
+  platform's `ICredentialStore` for the service name. The
   platform registration is the partial method `AddPlatformCredentials`, which each `Platforms/<platform>/` folder
   implements; on iOS it is SecureStore's `IosKeychainCredentialStore`, the app's device-only Keychain. No shared file
   names an operating system. MAUI's `SecureStorage` is not used.
+- **`MauiTextClipboard`** calls MAUI's `Clipboard.Default.SetTextAsync` and `GetTextAsync` through
+  `MainThread.InvokeOnMainThreadAsync`. Callers read or write only for an explicit person action and handle native
+  failure locally; the adapter does not catch failures, poll, retain text or log contents. No browser clipboard API is used.
 - **`UseDarkspyreLinkPolicy`** keeps a `BlazorWebView` on the app's own pages. A URL outside the app's origin is
   cancelled; an http, https or mailto URL is then opened with `Launcher.Default`, so a tapped web link opens in the
   system browser. Every other scheme, including `tel:`, other apps' schemes and the app's own redirect scheme, opens

@@ -22,8 +22,8 @@
     <DarkspyreCommonWorkspacesVersion>11.0.10.4</DarkspyreCommonWorkspacesVersion>
     <DarkspyreAgentCommonUiVersion>11.0.10.22</DarkspyreAgentCommonUiVersion>
     <DarkspyreCommonMarkdownVersion>11.0.1.1</DarkspyreCommonMarkdownVersion>
-    <DarkspyreMobileComponentsVersion>11.0.1.5</DarkspyreMobileComponentsVersion>
-    <DarkspyreMobileMauiVersion>11.0.1.0</DarkspyreMobileMauiVersion>
+    <DarkspyreMobileComponentsVersion>11.0.1.6</DarkspyreMobileComponentsVersion>
+    <DarkspyreMobileMauiVersion>11.0.1.1</DarkspyreMobileMauiVersion>
     <DarkspyreLocalServicesContractsVersion>11.0.10.14</DarkspyreLocalServicesContractsVersion>
     <DarkspyreLocalServicesVersion>11.0.10.21</DarkspyreLocalServicesVersion>
     <DarkspyreLocalServicesPlatformMacOSVersion>11.0.10.11</DarkspyreLocalServicesPlatformMacOSVersion>
