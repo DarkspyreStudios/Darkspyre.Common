@@ -227,6 +227,18 @@ body {
     border-radius: 8px;
 }
 
+.markdown .code-copy {
+    display: block;
+    min-height: 44px;
+    margin: 0 0 8px auto;
+    font-family: var(--font-body);
+    white-space: normal;
+}
+
+.markdown pre > code {
+    display: block;
+}
+
 .markdown blockquote {
     margin: 8px 0;
     padding-left: 10px;

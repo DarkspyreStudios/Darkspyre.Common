@@ -26,7 +26,7 @@ namespace Darkspyre.Mobile.Components;
 /// </remarks>
 /// <gotcha>A tapped link navigates the web view unless the host keeps it on the app's own pages; a MAUI host calls
 /// <c>UseDarkspyreLinkPolicy</c> from Darkspyre.Mobile.Maui.</gotcha>
-public sealed partial class MarkdownView
+public sealed partial class MarkdownView : IAsyncDisposable
 {
     private static readonly MarkdownPipeline Pipeline = CreatePipeline();
     private static readonly MermaidImages Diagrams = new(new MermaiderRenderer());
@@ -36,6 +36,10 @@ public sealed partial class MarkdownView
     private string? parsed;
     private IReadOnlyList<string> fences = [];
     private MermaidTheme? theme;
+    private DotNetObjectReference<MarkdownView>? receiver;
+    private string? copyError;
+    private long copyAttempt;
+    private bool disposed;
 
     /// <summary>The Markdown shown, or null for none.</summary>
     [Parameter]
@@ -43,6 +47,12 @@ public sealed partial class MarkdownView
 
     [Inject]
     private IJSRuntime Script { get; set; } = null!;
+
+    [Inject]
+    private ITextClipboard Clipboard { get; set; } = null!;
+
+    /// <inheritdoc />
+    protected override void OnInitialized() => this.receiver = DotNetObjectReference.Create(this);
 
     /// <inheritdoc />
     protected override void OnParametersSet()
@@ -56,6 +66,20 @@ public sealed partial class MarkdownView
     /// <inheritdoc />
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
+        if (this.disposed) return;
+        try
+        {
+            await this.Script.InvokeVoidAsync("attachCodeCopy", this.element, this.receiver);
+        }
+        catch (JSException)
+        {
+            // No copy controls are available without the owned script.
+        }
+        catch (JSDisconnectedException)
+        {
+            return;
+        }
+        if (this.disposed) return;
         try
         {
             await this.Script.InvokeVoidAsync("highlightNew", this.element);
@@ -68,13 +92,63 @@ public sealed partial class MarkdownView
         {
             // The page is gone, so nothing is left to colour.
         }
-        if (this.fences.Count == 0) return;
+        if (this.disposed || this.fences.Count == 0) return;
         MermaidTheme? current = await this.ReadThemeAsync();
-        if (current is null || (current == this.theme && Diagrams.IsSettled(this.fences, current))) return;
+        if (this.disposed || current is null || (current == this.theme && Diagrams.IsSettled(this.fences, current))) return;
         this.theme = current;
         await Diagrams.DrawAsync(this.fences, current);
+        if (this.disposed) return;
         this.Build();
         this.StateHasChanged();
+    }
+
+    /// <summary>Copies the explicitly activated block's decoded text. Feedback follows native success only.</summary>
+    [JSInvokable]
+    public async Task<bool> CopyCode(string text)
+    {
+        if (this.disposed) return false;
+        long attempt = ++this.copyAttempt;
+        this.copyError = null;
+        this.StateHasChanged();
+        try
+        {
+            await this.Clipboard.WriteAsync(text);
+            return !this.disposed;
+        }
+        catch (Exception)
+        {
+            // The native boundary may refuse or be unavailable. Neither text nor exception details leave it.
+            if (!this.disposed && attempt == this.copyAttempt)
+            {
+                this.copyError = "Could not copy code.";
+                this.StateHasChanged();
+            }
+            return false;
+        }
+    }
+
+    /// <inheritdoc />
+    public async ValueTask DisposeAsync()
+    {
+        if (this.disposed) return;
+        this.disposed = true;
+        try
+        {
+            await this.Script.InvokeVoidAsync("detachCodeCopy", this.element);
+        }
+        catch (JSException)
+        {
+            // The script was not loaded, or the view has already gone.
+        }
+        catch (JSDisconnectedException)
+        {
+            // A disconnected WebView has no remaining listeners or timers to release.
+        }
+        finally
+        {
+            this.receiver?.Dispose();
+            this.receiver = null;
+        }
     }
 
     private void Build()

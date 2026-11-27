@@ -620,7 +620,7 @@ A Razor class library (`net11.0`, no MAUI) of what every Darkspyre mobile app's 
 | `wwwroot/mobile.css` | The mobile theme: light and dark colours, `header`, dense `list` and `row`, `empty`, `card`, `button`, `input`, `icon`, `error`, the Markdown styles and the code colours |
 | `Icons/` | `Prompt`, the desktop's Prompts panel icon (`AppIcons.Prompt`), and Lucide icons as inline SVG components (`Camera`, `ChevronLeft`, `ChevronRight`, `Download`, `Folder`, `Image`, `LogIn`, `LogOut`, `MessageSquare`, `Monitor`, `Paperclip`, `RefreshCw`, `Send`, `Settings`, `TriangleAlert`, `X`) drawn in the current text colour; `Class` adds classes after `icon`. `FileKindIcon` (`Kind` of `FileKind` Image, Pdf, Office, Text or Other) draws the attachment file-kind icons from `AttachmentIconPaths`, the artwork the desktop's attachment icons use |
 | `wwwroot/highlight/` | highlight.js 11.11.1, the common-languages build, and its licence |
-| `wwwroot/markdown.js` | `highlightNew(element)` and `readMermaidTheme(element)` |
+| `wwwroot/markdown.js` | `highlightNew(element)`, `readMermaidTheme(element)` and view-owned `attachCodeCopy(element, receiver)` / `detachCodeCopy(element)` |
 
 ### Starting it
 
@@ -632,7 +632,8 @@ The app's host page loads the theme and the two scripts before the Blazor script
 <script src="_content/Darkspyre.Mobile.Components/markdown.js"></script>
 ```
 
-A screen writes `<MarkdownView Text="@text" />`.
+A screen writes `<MarkdownView Text="@text" />`. Its host supplies `ITextClipboard`; a MAUI host gets the native
+implementation from `AddDarkspyreMobile`.
 
 ### Behaviour
 
@@ -654,6 +655,19 @@ A screen writes `<MarkdownView Text="@text" />`.
   yet coloured whose `language-<name>` class names a language highlight.js knows. A block in an unknown language, or one
   highlight.js fails on, stays plain text, and a missing or failing script leaves every block plain; no error reaches
   the renderer. highlight.js wraps text in `span` classes and runs no content.
+- Each displayed `pre > code`, including indented, unknown-language and incomplete streamed code, gets one touch/keyboard
+  **Copy code** button outside the code text. Inline code and drawn diagrams do not. Activation copies that code element's
+  current decoded `textContent` through `ITextClipboard`, excluding only the one final LF added by Markdig's HTML code
+  renderer. LiveMarkdown's desktop code renderer joins the same parsed line slices with breaks only between lines; this
+  removes the HTML-only delimiter, not meaningful blank lines or trailing spaces. Internal DOM line breaks remain LF.
+  Tabs and Unicode stay intact, without fences, button labels, quoting or general whitespace trimming. Highlight spans do
+  not add text. Copy never executes the code or reads the clipboard.
+- Only a completed native write shows a check and **Copied** for two seconds on the activated button. Another successful
+  activation restarts its feedback. A failure shows the fixed accessible inline message **Could not copy code.**, never
+  exception details or copied contents, and the next attempt clears that error. No success is shown for a missing script
+  or disconnected receiver. One delegated listener belongs to each view; repeated post-render decoration is idempotent,
+  replaced blocks lose their timers, and disposal detaches the listener, timers and .NET reference. Decoration never focuses
+  a control. Transcript, prompt and file-preview consumers share this implementation.
 - A tapped link navigates the web view unless the host keeps it on the app's pages; a MAUI app uses
   `UseDarkspyreLinkPolicy` from `Darkspyre.Mobile.Maui`.
 - The desktop keeps plain code blocks; only the mobile view colours them.
@@ -662,7 +676,11 @@ A screen writes `<MarkdownView Text="@text" />`.
 
 No automated test of its own. The diagram drawing and the `img` output are tested in `Darkspyre.Common.Markdown.Tests`. The
 rule beyond the shared policy, images as alt text, the code colouring, the link rules, the theme read from `mobile.css` and the
-second render when a diagram finishes are checked by hand in a MAUI host on the iOS simulator.
+second render when a diagram finishes are checked by hand in a MAUI host on the iOS simulator. Clipboard qualification
+uses the same Markdown and streaming snapshot on main and phone, compares actual copied strings including terminal newlines
+and meaningful blank lines, and checks multiple blocks, two-second feedback, refusal, cleanup and continued scrolling/input.
+DOM text alone is not evidence of parity with the desktop renderer. Native clipboard consent and touch access need a physical
+phone; compilation and simulator checks do not establish them.
 
 ## Darkspyre.Mobile.Maui
 
