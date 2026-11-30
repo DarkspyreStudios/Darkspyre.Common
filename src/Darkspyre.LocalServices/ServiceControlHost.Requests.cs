@@ -1,5 +1,6 @@
 using System.Collections.Frozen;
 using System.Text.Json;
+using Darkspyre.Common.Telemetry;
 using Darkspyre.LocalServices.Contracts;
 
 namespace Darkspyre.LocalServices;
@@ -16,7 +17,15 @@ public delegate ValueTask<ServiceOperationResult> ServiceRequestHandler(ServiceR
 public sealed class ServiceRequestContext
 {
     private readonly ServiceOperationLease lease;
-    internal ServiceRequestContext(ServiceOperationLease lease, Stream body) { this.lease = lease; this.Body = body; }
+    internal ServiceRequestContext(ServiceOperationLease lease, Stream body, ServiceRequestTiming timing)
+    {
+        this.lease = lease;
+        this.Body = body;
+        this.Timing = timing;
+    }
+    /// <summary>Actual request lifecycle observations from the service's own clock; missing stages stay absent.</summary>
+    public ServiceRequestTiming Timing { get; private set; }
+    internal void EndHandler() => this.Timing = this.Timing with { HandlerEnded = TelemetryStamp.Capture() };
     /// <summary>The authenticated connection identity.</summary>
     public Guid ConnectionId => this.lease.ConnectionId;
     /// <summary>The admitted request envelope.</summary>
@@ -57,6 +66,7 @@ public sealed partial class ServiceControlHost
 
     private async Task DispatchAsync(Connection connection, Guid connectionId, RequestMessage request)
     {
+        TelemetryStamp received = TelemetryStamp.Capture();
         Guid transferId = ServiceBodyTransfer.ReadId(request.Payload);
         ServiceRequestAdmission admission;
         lock (this.gate)
@@ -70,7 +80,7 @@ public sealed partial class ServiceControlHost
                     var body = new ServiceBodyTransfer(transferId, new FileStream(path, FileMode.CreateNew,
                         FileAccess.ReadWrite, FileShare.None, ServiceProtocol.MaximumChunkBytes,
                         FileOptions.Asynchronous | FileOptions.DeleteOnClose));
-                    var incoming = new IncomingRequest(body);
+                    var incoming = new IncomingRequest(body, received, connection.TelemetryIngress);
                     connection.Requests.Add(request.RequestId, incoming);
                     Task work = Task.Run(() => RunRequestAsync(connection, lease, incoming));
                     connection.Work.Add(work);
@@ -96,7 +106,11 @@ public sealed partial class ServiceControlHost
         // call on it, which is the whole host's session work (DSA-1291 line 20).
         if (incoming is null) return;
         await incoming.Transfer.AppendAsync(chunk, connection.Stop.Token).ConfigureAwait(false);
-        if (incoming.Transfer.Complete) incoming.Ready.TrySetResult();
+        if (incoming.Transfer.Complete)
+        {
+            incoming.BodyReady = TelemetryStamp.Capture();
+            incoming.Ready.TrySetResult();
+        }
     }
 
     private async Task RunRequestAsync(Connection connection, ServiceOperationLease lease, IncomingRequest incoming)
@@ -108,6 +122,8 @@ public sealed partial class ServiceControlHost
             var settled = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
             Task cancellation = RelayStopAsync(lease, settled.Task, stop);
             Stream? resultBody = null;
+            ServiceRequestContext? context = null;
+            TelemetryOutcome outcome = TelemetryOutcome.Unknown;
             try
             {
                 await SendBusinessAsync(connection, new AcceptedMessage(this.epoch, lease.Request.RequestId), connection.Stop.Token).ConfigureAwait(false);
@@ -119,22 +135,37 @@ public sealed partial class ServiceControlHost
                 await Task.WhenAny(incoming.Ready.Task, lease.StopRequested).WaitAsync(connection.Stop.Token).ConfigureAwait(false);
                 ServiceOperationResult result;
                 if (!incoming.Ready.Task.IsCompleted || lease.StopRequested.IsCompleted || !lease.CanPublish)
+                {
                     result = new(ServiceResultStatus.Cancelled);
+                    PublishRequestTiming(incoming, lease.Request, null, TelemetryOutcome.Cancelled);
+                }
                 else
                 {
                     try
                     {
-                        result = await this.requestHandler(new(lease, incoming.Transfer.Body), stop.Token).ConfigureAwait(false);
+                        context = new(lease, incoming.Transfer.Body,
+                            new(incoming.Received, incoming.BodyReady, TelemetryStamp.Capture(), null));
+                        try { result = await this.requestHandler(context, stop.Token).ConfigureAwait(false); }
+                        finally { context.EndHandler(); }
                         resultBody = result.Body;
                         if (!Enum.IsDefined(result.Status) || (result.Error is { } error && (!Enum.IsDefined(error.Code) || error.CorrelationId == Guid.Empty)))
                             throw new InvalidDataException("The service handler returned an invalid result.");
+                        outcome = result.Status switch
+                        {
+                            ServiceResultStatus.Succeeded => TelemetryOutcome.Completed,
+                            ServiceResultStatus.Cancelled => TelemetryOutcome.Cancelled,
+                            ServiceResultStatus.Failed => TelemetryOutcome.Failed,
+                            _ => TelemetryOutcome.Unknown,
+                        };
                     }
-                    catch (OperationCanceledException) { result = new(ServiceResultStatus.OutcomeUnknown); }
+                    catch (OperationCanceledException) { outcome = TelemetryOutcome.Cancelled; result = new(ServiceResultStatus.OutcomeUnknown); }
                     catch (Exception error)
                     {
+                        outcome = TelemetryOutcome.Failed;
                         result = new(ServiceResultStatus.OutcomeUnknown, Error: new(ServiceErrorCode.Unavailable, Guid.NewGuid(),
                             $"({error.GetType().FullName}): {error.Message}"));
                     }
+                    finally { PublishRequestTiming(incoming, lease.Request, context, outcome); }
                 }
                 JsonElement? reference = null;
                 if (result.Body is { } body)
@@ -184,8 +215,11 @@ public sealed partial class ServiceControlHost
     }
     private static Task SendBusinessAsync(Connection connection, ServiceMessage message, CancellationToken token) =>
         connection.SendAsync(message, token);
-    private sealed class IncomingRequest(ServiceBodyTransfer transfer)
+    private sealed class IncomingRequest(ServiceBodyTransfer transfer, TelemetryStamp received, ITelemetryIngress? telemetryIngress)
     {
+        internal ITelemetryIngress? TelemetryIngress { get; } = telemetryIngress;
+        internal TelemetryStamp Received { get; } = received;
+        internal TelemetryStamp? BodyReady { get; set; }
         internal ServiceBodyTransfer Transfer { get; } = transfer;
         internal TaskCompletionSource Ready { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
     }

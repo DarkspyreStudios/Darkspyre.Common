@@ -18,7 +18,7 @@ internal static class ServiceFixture
                 (pin, attempt) => ["serve", pin.CachePath, pin.BuildDigest, args[3], args[4], args[5], args[6], attempt.ToString("D"), coordination, "normal"]);
             List<Task<ServiceProcessExit>> exits = [];
             var connector = new ServiceConnector(FixturePlatform.Create(), registration, launch => exits.Add(launch.Completion));
-            await using IServiceSubscription subscriber = await connector.ConnectAsync(deadline.Token);
+            await using IServiceSubscription subscriber = await connector.ConnectAsync(cancellationToken: deadline.Token);
             await File.WriteAllTextAsync(Path.Combine(coordination, "launcher-ready"), subscriber.Identity.Epoch.ToString("D"), deadline.Token);
             while (!File.Exists(Path.Combine(coordination, "exit-launcher")))
             {

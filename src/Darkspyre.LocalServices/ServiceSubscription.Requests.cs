@@ -1,4 +1,5 @@
 using System.Text.Json;
+using Darkspyre.Common.Telemetry;
 using Darkspyre.LocalServices.Contracts;
 
 namespace Darkspyre.LocalServices;
@@ -33,13 +34,14 @@ public sealed partial class ServiceSubscription
     /// <gotcha>A closed subscription refuses the call with Unavailable before it sends anything, so the owner can send the same
     /// call on a new subscription without replaying it.</gotcha>
     public async Task<ServiceCallResult> InvokeAsync(string operation, Stream body, int deadlineMilliseconds,
-        ServiceRequestClass requestClass, CancellationToken cancellationToken = default)
+        ServiceRequestClass requestClass, TelemetryCarrier? telemetry = null, CancellationToken cancellationToken = default)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(operation);
         ArgumentNullException.ThrowIfNull(body);
         ArgumentOutOfRangeException.ThrowIfNegative(deadlineMilliseconds);
         if (!Enum.IsDefined(requestClass)) throw new ArgumentOutOfRangeException(nameof(requestClass));
         cancellationToken.ThrowIfCancellationRequested();
+        Guid requestId = telemetry?.RequestId ?? Guid.NewGuid();
         long waiting = System.Diagnostics.Stopwatch.GetTimestamp();
         // Scarcest first, and always in this order, so two classes cannot each hold what the other waits for.
         SemaphoreSlim[] reservations = requestClass switch
@@ -58,8 +60,8 @@ public sealed partial class ServiceSubscription
                     return new(ServiceResultStatus.Failed, null, null, new(ServiceErrorCode.Busy, Guid.NewGuid(),
                         $"{operation} waited its whole {deadlineMilliseconds} ms deadline for the connection's "
                         + $"{requestClass} request slots"));
-            return await SendRequestAsync(operation, body, deadlineMilliseconds == ServiceProtocol.NoDeadlineMilliseconds ? ServiceProtocol.NoDeadlineMilliseconds : Math.Max(1, Remaining(deadlineMilliseconds, waiting)), requestClass,
-                cancellationToken).ConfigureAwait(false);
+            return await SendRequestAsync(requestId, operation, body, deadlineMilliseconds == ServiceProtocol.NoDeadlineMilliseconds ? ServiceProtocol.NoDeadlineMilliseconds : Math.Max(1, Remaining(deadlineMilliseconds, waiting)), requestClass,
+                telemetry, cancellationToken).ConfigureAwait(false);
         }
         finally { for (int i = held - 1; i >= 0; i--) reservations[i].Release(); }
     }
@@ -69,10 +71,10 @@ public sealed partial class ServiceSubscription
         deadlineMilliseconds == ServiceProtocol.NoDeadlineMilliseconds ? Timeout.Infinite
             : Math.Max(0, deadlineMilliseconds - (int)System.Diagnostics.Stopwatch.GetElapsedTime(since).TotalMilliseconds);
 
-    private async Task<ServiceCallResult> SendRequestAsync(string operation, Stream body, int deadlineMilliseconds,
-        ServiceRequestClass requestClass, CancellationToken cancellationToken)
+    private async Task<ServiceCallResult> SendRequestAsync(Guid requestId, string operation, Stream body, int deadlineMilliseconds,
+        ServiceRequestClass requestClass, TelemetryCarrier? telemetry, CancellationToken cancellationToken)
     {
-        Guid requestId = Guid.NewGuid(), transferId = Guid.NewGuid();
+        Guid transferId = Guid.NewGuid();
         var call = new PendingCall();
         var waits = new CallWaits();
         lock (this.gate)
@@ -83,7 +85,7 @@ public sealed partial class ServiceSubscription
         try
         {
             await SendAsync(new RequestMessage(this.Identity.Epoch, requestId, operation, 1,
-                deadlineMilliseconds, ServiceBodyTransfer.Reference(transferId)), this.stopping.Token, waits).ConfigureAwait(false);
+                deadlineMilliseconds, ServiceBodyTransfer.Reference(transferId)) { Telemetry = telemetry is null ? null : telemetry with { } }, this.stopping.Token, waits).ConfigureAwait(false);
             using var cancellation = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
             if (deadlineMilliseconds != ServiceProtocol.NoDeadlineMilliseconds) cancellation.CancelAfter(deadlineMilliseconds);
             Task cancel = SendCancelAsync(operation, requestId, call.Result.Task, waits, cancellation.Token);
@@ -116,15 +118,15 @@ public sealed partial class ServiceSubscription
                 call.Transfer?.Dispose();
                 call.Finished.TrySetResult();
             }
-            Report(operation, requestClass, waits.Total);
+            Report(requestId, operation, requestClass, waits.Total);
         }
     }
 
     // One line per call, not per frame: the sum of the waits of this call's own frames, raised once as the call ends.
-    private void Report(string operation, ServiceRequestClass requestClass, TimeSpan waited)
+    private void Report(Guid requestId, string operation, ServiceRequestClass requestClass, TimeSpan waited)
     {
         if (waited < ServiceProtocol.ReportedFrameWait) return;
-        try { this.CallWaited?.Invoke(new(operation, requestClass, waited)); }
+        try { this.CallWaited?.Invoke(new(requestId, operation, requestClass, waited)); }
         // A report must never turn a successful call into a failed one, so a handler's failure ends here.
         catch (Exception) { }
     }

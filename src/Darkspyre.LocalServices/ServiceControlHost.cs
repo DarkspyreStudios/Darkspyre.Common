@@ -1,4 +1,5 @@
 using System.Collections.Frozen;
+using Darkspyre.Common.Telemetry;
 using Darkspyre.LocalServices.Contracts;
 
 namespace Darkspyre.LocalServices;
@@ -30,10 +31,15 @@ public sealed partial class ServiceControlHost : IAsyncDisposable
     /// <param name="startupTimestamp">When the process started, for the first-subscriber deadline.</param>
     /// <param name="connectionEnded">Receives each ended connection's id, why it ended, and whether that was the
     /// subscriber's own unsubscribe or the service's drain rather than a failure.</param>
+    /// <param name="telemetryTransport">The process's platform-selected private metadata transport, when composed.</param>
+    /// <param name="telemetryComponent">The fixed code-owned producer component.</param>
     public ServiceControlHost(Guid epoch, IReadOnlySet<string> operations, ServiceRequestHandler requestHandler, string stagingPath,
-        TimeProvider? timeProvider = null, long? startupTimestamp = null, Action<Guid, string, bool>? connectionEnded = null)
+        TimeProvider? timeProvider = null, long? startupTimestamp = null, Action<Guid, string, bool>? connectionEnded = null,
+        ITelemetryTransport? telemetryTransport = null, TelemetryComponent telemetryComponent = TelemetryComponent.Other)
     {
         this.connectionEnded = connectionEnded;
+        this.telemetryComponent = telemetryComponent;
+        this.telemetryPump = ProcessPump(telemetryTransport);
         if (epoch == Guid.Empty) throw new ArgumentException("A service epoch is required.", nameof(epoch));
         this.operations = operations.ToFrozenSet(StringComparer.Ordinal);
         this.requestHandler = requestHandler ?? throw new ArgumentNullException(nameof(requestHandler));
@@ -75,6 +81,7 @@ public sealed partial class ServiceControlHost : IAsyncDisposable
                 SubscriberUpdate update = Subscribe(peer.Welcome.ConnectionId);
                 if (!update.Succeeded) throw new ServiceProtocolException(ServiceErrorCode.ServiceDraining);
                 connection.Subscribed = true;
+                SetTelemetryBinding(connection, subscribe.TelemetryBinding);
                 await connection.SendAsync(new SubscribeAckMessage(this.epoch, peer.Welcome.ConnectionId), first.Token).ConfigureAwait(false);
             }
             while (true)
@@ -94,6 +101,10 @@ public sealed partial class ServiceControlHost : IAsyncDisposable
                         CheckEpoch(stop.Epoch);
                         BeginDrain();
                         return;
+                    case TelemetryBindingMessage binding:
+                        CheckEpoch(binding.Epoch);
+                        SetTelemetryBinding(connection, binding.Binding);
+                        break;
                     case RequestMessage request:
                         await DispatchAsync(connection, peer.Welcome.ConnectionId, request).ConfigureAwait(false);
                         break;
@@ -150,6 +161,7 @@ public sealed partial class ServiceControlHost : IAsyncDisposable
                     lock (this.gate)
                     {
                         if (registered) this.connections.Remove(peer.Welcome.ConnectionId);
+                        SetTelemetryBinding(connection, null);
                         connection.Dispose();
                         connection.Completed.TrySetResult();
                     }
@@ -240,6 +252,8 @@ public sealed partial class ServiceControlHost : IAsyncDisposable
         private readonly object ending = new();
         private int broken;
         private (string Reason, bool Expected)? ended;
+        public RemoteTelemetryBinding? TelemetryBinding { get; set; }
+        public ITelemetryIngress? TelemetryIngress { get; set; }
         public bool Subscribed { get; set; }
         public Dictionary<Guid, IncomingRequest> Requests { get; } = [];
         public Dictionary<Guid, TaskCompletionSource<ServiceCallbackResult>> Callbacks { get; } = [];

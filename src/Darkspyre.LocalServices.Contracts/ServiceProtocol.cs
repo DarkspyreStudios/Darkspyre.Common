@@ -4,7 +4,7 @@ namespace Darkspyre.LocalServices.Contracts;
 public static class ServiceProtocol
 {
     /// <summary>The supported wire protocol version.</summary>
-    public const int Version = 5;
+    public const int Version = 6;
     /// <summary>A request with no deadline; caller cancellation, authority revocation and subscription lifetime still apply.</summary>
     public const int NoDeadlineMilliseconds = 0;
     /// <summary>The maximum frame payload size in bytes: the JSON message, or a chunk header and its bytes.</summary>
