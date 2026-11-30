@@ -6,7 +6,7 @@ namespace Darkspyre.LocalServices;
 
 internal static class ServiceHandshake
 {
-    internal static async Task<ServicePeer> AcceptAsync(Stream stream, ServiceDiscovery identity, byte[] capability, Action verifyPeer, CancellationToken token)
+    internal static async Task<ServicePeer> AcceptAsync(Stream stream, ServiceDiscovery identity, byte[] capability, LocalServicesBuild build, Action verifyPeer, CancellationToken token)
     {
         try
         {
@@ -35,7 +35,7 @@ internal static class ServiceHandshake
             if (hello.ClientBuildDigest is not { Length: 64 } || !hello.ClientBuildDigest.All(Uri.IsHexDigit))
                 throw new ServiceProtocolException(ServiceErrorCode.InvalidFrame);
             var welcome = new WelcomeMessage(identity.Service, identity.ProtocolVersion, identity.StoreId, identity.Epoch,
-                Guid.NewGuid(), identity.BuildDigest, identity.LayoutId);
+                Guid.NewGuid(), identity.BuildDigest, identity.LayoutId) { Build = build };
             await ServiceFrameCodec.WriteAsync(stream, welcome, deadline.Token).ConfigureAwait(false);
             return new ServicePeer(stream, hello, welcome);
         }

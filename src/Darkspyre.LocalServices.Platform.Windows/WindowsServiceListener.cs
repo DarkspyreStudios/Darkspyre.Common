@@ -59,7 +59,7 @@ internal sealed class WindowsServiceListener : IDisposable
                 this.pending = WindowsPipeFactory.CreatePipe(this.owner.RuntimeDirectory, first: false);
             }
             NamedPipeServerStream connected = pipe;
-            ServicePeer peer = await ServiceHandshake.AcceptAsync(connected, this.Identity, this.capability,
+            ServicePeer peer = await ServiceHandshake.AcceptAsync(connected, this.Identity, this.capability, ServicePlatform.Build,
                 () => WindowsPipeIdentity.VerifyClient(connected), stop.Token).ConfigureAwait(false);
             pipe = null; return peer;
         }

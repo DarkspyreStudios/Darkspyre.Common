@@ -44,7 +44,11 @@ public sealed record HelloMessage(ServiceFamily Service, int ProtocolVersion, Gu
 /// <param name="BuildDigest">The running service package digest.</param>
 /// <param name="LayoutId">The installed package layout identity.</param>
 public sealed record WelcomeMessage(ServiceFamily Service, int ProtocolVersion, Guid StoreId, Guid Epoch, Guid ConnectionId,
-    string BuildDigest, string LayoutId) : ServiceMessage;
+    string BuildDigest, string LayoutId) : ServiceMessage
+{
+    /// <summary>The service's own local-services build, sent by services that expose one. Absence is not a zero build.</summary>
+    public LocalServicesBuild? Build { get; init; }
+}
 /// <summary>Acquires a subscriber lease in the current process epoch.</summary>
 /// <param name="Epoch">The service process epoch that owns this exchange.</param>
 public sealed record SubscribeMessage(Guid Epoch) : ServiceMessage
