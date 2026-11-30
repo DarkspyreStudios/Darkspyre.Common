@@ -1,3 +1,4 @@
+using Darkspyre.Common.Telemetry;
 using Darkspyre.LocalServices.Contracts;
 
 namespace Darkspyre.LocalServices;
@@ -32,7 +33,8 @@ public sealed class ServiceConnector : IServiceConnector
     }
 
     /// <summary>Joins a compatible owner or starts the preferred verified package.</summary>
-    public async Task<IServiceSubscription> ConnectAsync(CancellationToken cancellationToken = default)
+    public async Task<IServiceSubscription> ConnectAsync(RemoteTelemetryBinding? telemetryBinding = null,
+        CancellationToken cancellationToken = default)
     {
         using var deadline = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
         deadline.CancelAfter(ServiceProtocol.ConnectDeadline);
@@ -68,7 +70,7 @@ public sealed class ServiceConnector : IServiceConnector
                 ServiceSubscription? connected = null;
                 try
                 {
-                    connected = await TryConnectAsync(installation, deadline.Token).ConfigureAwait(false);
+                    connected = await TryConnectAsync(installation, deadline.Token, telemetryBinding: telemetryBinding).ConfigureAwait(false);
                     incompatible = null;
                 }
                 catch (ServiceProtocolException error) when (error.Code == ServiceErrorCode.IncompatibleProtocol)
@@ -130,7 +132,8 @@ public sealed class ServiceConnector : IServiceConnector
         await this.platform.WaitUntilStoppedAsync(ServiceInstaller.PluginDataOf(this.registration), cancellationToken).ConfigureAwait(false);
     }
 
-    private async Task<ServiceSubscription?> TryConnectAsync(IServiceInstallation installation, CancellationToken cancellationToken, bool enforceBuild = true)
+    private async Task<ServiceSubscription?> TryConnectAsync(IServiceInstallation installation, CancellationToken cancellationToken,
+        bool enforceBuild = true, RemoteTelemetryBinding? telemetryBinding = null)
     {
         ServicePeer? peer = null;
         try
@@ -142,7 +145,7 @@ public sealed class ServiceConnector : IServiceConnector
                 throw new ServiceProtocolException(ServiceErrorCode.IncompatibleProtocol);
             ServicePeer subscribing = peer;
             peer = null; // SubscribeAsync owns disposal even when admission fails.
-            return await ServiceSubscription.SubscribeAsync(subscribing, cancellationToken).ConfigureAwait(false);
+            return await ServiceSubscription.SubscribeAsync(subscribing, telemetryBinding, cancellationToken).ConfigureAwait(false);
         }
         catch (ServiceProtocolException error) when (error.Code is ServiceErrorCode.Unavailable or ServiceErrorCode.ServiceDraining) { return null; }
         catch (EndOfStreamException) { return null; }

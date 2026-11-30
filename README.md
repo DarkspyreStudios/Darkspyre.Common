@@ -828,6 +828,13 @@ Connect, Search or Harness. Existing types retain their namespaces.
 `ServiceReason` unchanged. Consumers compare the reported reason without parsing the formatted exception message.
 A locally constructed failure has no `ServiceReason`.
 
+`ServiceProtocol.Version` is 6. The existing handshake/discovery gate rejects a different wire version before
+subscription, metadata binding or business dispatch. There is no alternate reader or telemetry-specific restart.
+`SubscribeMessage.TelemetryBinding` and `telemetry-bind` carry copied private bootstrap values. Whole service envelopes
+are never diagnostic payloads. `RequestMessage.Telemetry` carries only opaque correlation for the one protocol RequestId;
+`InvokeAsync` uses that carrier's id for the request itself. An unobserved call keeps the ordinary new-id path.
+`ServiceCallWait.RequestId` identifies that same call and never identifies it by operation name alone.
+
 ## Darkspyre.LocalServices
 
 The runtime implements the connector, subscription, request transport, launch budget and service drain.
@@ -920,6 +927,15 @@ An issued binding update replaces only that producer's stream. Withdrawal matche
 so stale cleanup cannot remove a replacement. Withdrawal releases the health reference. Failed streams do not reconnect
 or replay business work. Pump startup suppresses invocation execution context; callers never await its frame I/O.
 No scope registry, signal processor, file writer or detached service is created by this transport.
+
+`ServiceControlHost` takes the composed platform transport and fixed producer component. Every host in a process shares
+one primitive ingress/pump. A connection attaches its copied issued binding and actual library publisher on subscribe or
+publication update; explicit withdrawal/close removes only that issued route. The process owner calls
+`CompleteProcessTelemetryAsync` after joining its control hosts. One host's disposal never closes another host's pump.
+`ServiceRequestContext.Timing` observes receipt, true body completion and actual handler start/end on the service clock.
+The handler's existing settlement publishes only copied intervals and a fixed outcome before result-body transport;
+Search's domain dispatcher does not duplicate those boundaries. Missing transport/binding or an explicitly unbound
+scope produces no owned server notice. It never delays, retries or changes ordinary request work.
 
 ## Darkspyre.LocalServices.Platform.MacOS, Linux and Windows
 

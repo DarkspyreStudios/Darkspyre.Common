@@ -1,3 +1,4 @@
+using Darkspyre.Common.Telemetry;
 using Darkspyre.LocalServices.Contracts;
 
 namespace Darkspyre.LocalServices;
@@ -34,14 +35,15 @@ public sealed partial class ServiceSubscription : IServiceSubscription
     public string? CloseReason { get { lock (this.gate) return this.closeReason; } }
 
     /// <summary>Takes ownership of the peer. A valid SubscribeAck is required before returning a subscription.</summary>
-    public static async Task<ServiceSubscription> SubscribeAsync(ServicePeer peer, CancellationToken cancellationToken = default)
+    public static async Task<ServiceSubscription> SubscribeAsync(ServicePeer peer, RemoteTelemetryBinding? telemetryBinding = null,
+        CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(peer);
         try
         {
             using var deadline = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
             deadline.CancelAfter(ServiceProtocol.FirstSubscriberDeadline);
-            await ServiceFrameCodec.WriteAsync(peer.Stream, new SubscribeMessage(peer.Welcome.Epoch), deadline.Token).ConfigureAwait(false);
+            await ServiceFrameCodec.WriteAsync(peer.Stream, new SubscribeMessage(peer.Welcome.Epoch) { TelemetryBinding = CopyBinding(telemetryBinding) }, deadline.Token).ConfigureAwait(false);
             ServiceMessage? response = await ServiceFrameCodec.ReadAsync(peer.Stream, deadline.Token).ConfigureAwait(false);
             if (response is null) throw new ServiceProtocolException(ServiceErrorCode.Unavailable);
             if (response is ProtocolErrorMessage error) throw new ServiceProtocolException(error.Error);
@@ -53,6 +55,13 @@ public sealed partial class ServiceSubscription : IServiceSubscription
         }
         catch { await peer.DisposeAsync().ConfigureAwait(false); throw; }
     }
+
+    /// <summary>Replaces or explicitly withdraws private metadata bootstrap on this already-owned subscription.</summary>
+    public Task BindTelemetryAsync(RemoteTelemetryBinding? binding, CancellationToken cancellationToken = default)
+        => SendAsync(new TelemetryBindingMessage(this.Identity.Epoch, CopyBinding(binding)), cancellationToken);
+
+    private static RemoteTelemetryBinding? CopyBinding(RemoteTelemetryBinding? binding) =>
+        binding is null ? null : new(binding.ProducerId, binding.Endpoint, binding.Capability);
 
     private async Task ReceiveAsync()
     {

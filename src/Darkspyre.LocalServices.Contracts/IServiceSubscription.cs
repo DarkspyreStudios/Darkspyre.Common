@@ -1,3 +1,4 @@
+using Darkspyre.Common.Telemetry;
 using Darkspyre.LocalServices.Contracts;
 
 namespace Darkspyre.LocalServices;
@@ -34,5 +35,10 @@ public interface IServiceSubscription : IAsyncDisposable
     /// nothing else: a write declared a read can take the slots reads are reserved, and a long save declared a quick
     /// write can hold the store's writer gate past half a second.</gotcha>
     Task<ServiceCallResult> InvokeAsync(string operation, Stream body,
-        int deadlineMilliseconds, ServiceRequestClass requestClass, CancellationToken cancellationToken = default);
+        int deadlineMilliseconds, ServiceRequestClass requestClass,
+        TelemetryCarrier? telemetry = null, CancellationToken cancellationToken = default);
+
+    /// <summary>Replaces or explicitly withdraws this subscription's private metadata binding without reconnecting.</summary>
+    /// <gotcha>Only endpoint/publication changes send this control exchange; observations use the separate channel.</gotcha>
+    Task BindTelemetryAsync(RemoteTelemetryBinding? binding, CancellationToken cancellationToken = default);
 }

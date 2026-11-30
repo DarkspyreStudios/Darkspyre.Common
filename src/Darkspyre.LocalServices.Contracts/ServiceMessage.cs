@@ -1,16 +1,19 @@
 using System.Text.Json;
 using System.Text.Json.Serialization;
+using Darkspyre.Common.Telemetry;
 
 namespace Darkspyre.LocalServices.Contracts;
 
 /// <summary>
-/// Typed envelopes for an authenticated service connection. Capabilities are not serialized here. Every message except
-/// <see cref="BlobChunkMessage"/> travels as JSON; a chunk travels as a binary frame and has no JSON form.
+/// Typed envelopes for an authenticated service connection, including explicitly private telemetry bootstrap metadata.
+/// A whole envelope must never be logged or destructured. Operational observations use the separate metadata channel.
+/// Every message except <see cref="BlobChunkMessage"/> travels as JSON; a chunk has a binary frame and no JSON form.
 /// </summary>
 [JsonPolymorphic(TypeDiscriminatorPropertyName = "type")]
 [JsonDerivedType(typeof(HelloMessage), "hello")]
 [JsonDerivedType(typeof(WelcomeMessage), "welcome")]
 [JsonDerivedType(typeof(SubscribeMessage), "subscribe")]
+[JsonDerivedType(typeof(TelemetryBindingMessage), "telemetry-bind")]
 [JsonDerivedType(typeof(SubscribeAckMessage), "subscribe-ack")]
 [JsonDerivedType(typeof(UnsubscribeMessage), "unsubscribe")]
 [JsonDerivedType(typeof(DrainingMessage), "draining")]
@@ -44,7 +47,15 @@ public sealed record WelcomeMessage(ServiceFamily Service, int ProtocolVersion, 
     string BuildDigest, string LayoutId) : ServiceMessage;
 /// <summary>Acquires a subscriber lease in the current process epoch.</summary>
 /// <param name="Epoch">The service process epoch that owns this exchange.</param>
-public sealed record SubscribeMessage(Guid Epoch) : ServiceMessage;
+public sealed record SubscribeMessage(Guid Epoch) : ServiceMessage
+{
+    /// <summary>Private optional producer bootstrap data, never an operational signal or diagnostic attribute.</summary>
+    public RemoteTelemetryBinding? TelemetryBinding { get; init; }
+}
+
+/// <summary>Replaces or explicitly withdraws one connection's private telemetry binding in its existing epoch.</summary>
+/// <gotcha>The binding is secret bootstrap data; the envelope is never a log or signal payload.</gotcha>
+public sealed record TelemetryBindingMessage(Guid Epoch, RemoteTelemetryBinding? Binding) : ServiceMessage;
 /// <summary>Acknowledges the subscriber lease for this connection.</summary>
 /// <param name="Epoch">The service process epoch that owns this exchange.</param>
 /// <param name="ConnectionId">The server-assigned connection identity.</param>
@@ -76,7 +87,11 @@ public sealed record ProtocolErrorMessage(ServiceError Error) : ServiceMessage;
 /// <param name="DeadlineMilliseconds">The operation deadline duration in milliseconds.</param>
 /// <param name="Payload">The operation-specific JSON payload.</param>
 public sealed record RequestMessage(Guid Epoch, Guid RequestId, string Operation, long ContextRevision,
-    int DeadlineMilliseconds, JsonElement Payload) : ServiceMessage;
+    int DeadlineMilliseconds, JsonElement Payload) : ServiceMessage
+{
+    /// <summary>Opaque copied correlation for the same RequestId; it grants no request or read authority.</summary>
+    public TelemetryCarrier? Telemetry { get; init; }
+}
 
 /// <summary>Admission acknowledgement. It does not acknowledge a transaction commit.</summary>
 /// <param name="Epoch">The service process epoch that owns this exchange.</param>
