@@ -54,6 +54,8 @@ public sealed record SubscribeMessage(Guid Epoch) : ServiceMessage
 }
 
 /// <summary>Replaces or explicitly withdraws one connection's private telemetry binding in its existing epoch.</summary>
+/// <param name="Epoch">The connection epoch the binding belongs to.</param>
+/// <param name="Binding">The new private binding, or null to withdraw the current one.</param>
 /// <gotcha>The binding is secret bootstrap data; the envelope is never a log or signal payload.</gotcha>
 public sealed record TelemetryBindingMessage(Guid Epoch, RemoteTelemetryBinding? Binding) : ServiceMessage;
 /// <summary>Acknowledges the subscriber lease for this connection.</summary>

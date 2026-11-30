@@ -16,7 +16,7 @@
     <!-- Library versions: <net>.<major>.<minor>.<build>. The first part is the .NET major version the libraries target
          (net11.0). The last part goes up by one when the library's code changes. Each library's csproj sets
          <Version> from its property. -->
-    <DarkspyreCommonTelemetryVersion>11.0.0.0</DarkspyreCommonTelemetryVersion>
+    <DarkspyreCommonTelemetryVersion>11.0.0.1</DarkspyreCommonTelemetryVersion>
     <DarkspyreCommonGitVersion>11.0.10.18</DarkspyreCommonGitVersion>
     <DarkspyreCommonPdfVersion>11.0.10.1</DarkspyreCommonPdfVersion>
     <DarkspyreCommonPdfPdfiumVersion>11.0.10.2</DarkspyreCommonPdfPdfiumVersion>
@@ -25,7 +25,7 @@
     <DarkspyreCommonMarkdownVersion>11.0.1.2</DarkspyreCommonMarkdownVersion>
     <DarkspyreMobileComponentsVersion>11.0.1.6</DarkspyreMobileComponentsVersion>
     <DarkspyreMobileMauiVersion>11.0.1.0</DarkspyreMobileMauiVersion>
-    <DarkspyreLocalServicesContractsVersion>11.0.10.15</DarkspyreLocalServicesContractsVersion>
+    <DarkspyreLocalServicesContractsVersion>11.0.10.16</DarkspyreLocalServicesContractsVersion>
     <DarkspyreLocalServicesVersion>11.0.10.22</DarkspyreLocalServicesVersion>
     <DarkspyreLocalServicesPlatformMacOSVersion>11.0.10.12</DarkspyreLocalServicesPlatformMacOSVersion>
     <DarkspyreLocalServicesPlatformLinuxVersion>11.0.10.12</DarkspyreLocalServicesPlatformLinuxVersion>

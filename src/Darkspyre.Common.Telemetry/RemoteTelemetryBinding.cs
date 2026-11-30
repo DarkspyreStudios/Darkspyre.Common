@@ -1,6 +1,9 @@
 namespace Darkspyre.Common.Telemetry;
 
 /// <summary>Private write-only IPC binding; never a signal, log attribute or provider setting.</summary>
+/// <param name="ProducerId">The producing module instance the binding was issued for.</param>
+/// <param name="Endpoint">The platform's opaque private endpoint bytes.</param>
+/// <param name="Capability">The opaque single-use channel capability bytes.</param>
 /// <gotcha>Byte arrays are copied on input and output. Diagnostic rendering never reveals their values.</gotcha>
 public sealed record RemoteTelemetryBinding(Guid ProducerId, byte[] Endpoint, byte[] Capability)
 {

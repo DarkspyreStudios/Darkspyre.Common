@@ -276,12 +276,25 @@ public enum TelemetryMetricKind
 }
 
 /// <summary>A truthful link to another accepted input in the same claimed group.</summary>
+/// <param name="InputId">The accepted input the link names.</param>
+/// <param name="TraceId">The trace identifier of the linked input's group.</param>
+/// <param name="SpanId">The span identifier within that trace.</param>
 public sealed record TelemetryInputLink(Guid InputId, string TraceId, string SpanId);
 
 /// <summary>Opaque request correlation, never an ownership or read-access grant.</summary>
+/// <param name="ScopeId">The publishing module instance's scope identity.</param>
+/// <param name="TraceId">The trace identifier of the caller's request chain.</param>
+/// <param name="ParentSpanId">The caller's span identifier at send time.</param>
+/// <param name="RequestId">The one protocol request identity the carrier was copied for.</param>
+/// <param name="RequestOrdinal">The caller's per-scope ordering of the request.</param>
 public sealed record TelemetryCarrier(Guid ScopeId, string TraceId, string ParentSpanId, Guid RequestId, int RequestOrdinal);
 
 /// <summary>A UTC observation and local monotonic reading from one process epoch.</summary>
+/// <param name="ClockId">This process's fixed clock identity, shared by its stamps.</param>
+/// <param name="Utc">The UTC time of the observation.</param>
+/// <param name="MonotonicTicks">The <see cref="System.Diagnostics.Stopwatch"/> timestamp at capture.</param>
+/// <param name="Frequency">The ticks-per-second frequency of <paramref name="MonotonicTicks"/>.</param>
+/// <gotcha>Monotonic readings subtract only within one ClockId; another process epoch has no ordered relation.</gotcha>
 public readonly record struct TelemetryStamp(Guid ClockId, DateTimeOffset Utc, long MonotonicTicks, long Frequency)
 {
     private static readonly Guid ProcessClock = Guid.NewGuid();
@@ -291,12 +304,40 @@ public readonly record struct TelemetryStamp(Guid ClockId, DateTimeOffset Utc, l
 }
 
 /// <summary>Opaque attribution and correlation; none of these values grants read access.</summary>
+/// <param name="ApplicationRunId">The running application instance the observation belongs to.</param>
+/// <param name="OwnerId">The owning session or worker when one is already captured; null means unattributed.</param>
+/// <param name="ProjectId">The owning project when one is already captured.</param>
+/// <param name="InputId">The accepted input the work carries, when one exists.</param>
+/// <param name="TurnId">The turn the work belongs to, when one exists.</param>
+/// <param name="RequestId">The request identity when the work is a request.</param>
+/// <param name="RequestOrdinal">The caller's ordering for <paramref name="RequestId"/>.</param>
+/// <param name="TraceId">The trace identifier, when correlation was captured.</param>
+/// <param name="SpanId">The span identifier of this work.</param>
+/// <param name="ParentSpanId">The parent span identifier, when one was captured.</param>
+/// <param name="ProducerScopeId">The publishing module instance's scope identity, when it publishes directly.</param>
 public sealed record TelemetryContext(
     Guid ApplicationRunId, Guid? OwnerId, Guid? ProjectId, Guid? InputId,
     Guid? TurnId, Guid? RequestId, int RequestOrdinal,
     string? TraceId, string? SpanId, string? ParentSpanId, Guid? ProducerScopeId = null);
 
 /// <summary>A bounded operational fact without arbitrary messages, tags or object fields.</summary>
+/// <param name="Context">The captured attribution and correlation; never built from log text.</param>
+/// <param name="Component">The fixed producer family.</param>
+/// <param name="Operation">The fixed operational work category.</param>
+/// <param name="Code">The meaning of this boundary or count.</param>
+/// <param name="At">When the boundary happened.</param>
+/// <param name="Level">The severity of the observation.</param>
+/// <param name="TimingStage">The timing milestone when this notice marks one.</param>
+/// <param name="Outcome">The terminal outcome at an ending boundary.</param>
+/// <param name="HoldReason">The eligibility category copied from the existing decision.</param>
+/// <param name="StartedAt">The interval start when the notice carries a duration.</param>
+/// <param name="DurationNanoseconds">Measured nanoseconds between the notice's own boundaries.</param>
+/// <param name="Count">A bounded count for a Count code.</param>
+/// <param name="StatusCode">A fixed status code, never raw response text.</param>
+/// <param name="EventId">The logging framework's numeric event identity, when a logger proxy produced the notice.</param>
+/// <param name="EntityId">An associated first-party entity, such as a local operation.</param>
+/// <param name="Failure">The fixed failure shape; exception names and messages never travel.</param>
+/// <param name="InputLink">A truthful link to another accepted input, when one exists.</param>
 public sealed record TelemetryNotice(
     TelemetryContext Context, TelemetryComponent Component,
     TelemetryOperation Operation, TelemetryCode Code, TelemetryStamp At,
@@ -310,12 +351,22 @@ public sealed record TelemetryNotice(
     TelemetryInputLink? InputLink = null);
 
 /// <summary>Code identity copied by the bound publisher, never a display label.</summary>
+/// <param name="ProducerId">The producing module instance's fixed identity.</param>
+/// <param name="Component">The producer family of the publishing code.</param>
+/// <param name="PluginId">The plugin's stable id when the producer is a plugin.</param>
+/// <param name="GenerationId">The plugin generation that published, when applicable.</param>
 public sealed record TelemetryProvenance(Guid ProducerId, TelemetryComponent Component, string? PluginId, Guid? GenerationId);
 
 /// <summary>Process-local sequence, copied provenance and a copied notice.</summary>
+/// <param name="Sequence">The receiving process's local ordering, not a cross-process clock.</param>
+/// <param name="Provenance">The copied code identity of the publisher.</param>
+/// <param name="Notice">The copied bounded fact.</param>
 public sealed record TelemetryEnvelope(long Sequence, TelemetryProvenance Provenance, TelemetryNotice Notice);
 
 /// <summary>Primitive admission health; rejected payloads are never retained.</summary>
+/// <param name="Accepted">Observations copied into the bounded queue.</param>
+/// <param name="Dropped">Observations discarded because the queue was full.</param>
+/// <param name="Rejected">Observations refused by the primitive admission policy.</param>
 public sealed record TelemetryIngressHealth(long Accepted, long Dropped, long Rejected);
 
 /// <summary>Nonwaiting admission of copied primitive observations.</summary>
