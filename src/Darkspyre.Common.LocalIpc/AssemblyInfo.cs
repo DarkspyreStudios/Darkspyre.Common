@@ -13,6 +13,7 @@ using System.Runtime.CompilerServices;
 [assembly: InternalsVisibleTo("Darkspyre.Agent.Plugins.Memory.SandboxTests")]
 [assembly: InternalsVisibleTo("Darkspyre.Chromium.SandboxTests")]
 
+[assembly: InternalsVisibleTo("Darkspyre.Search.Tests")]
 [assembly: InternalsVisibleTo("Darkspyre.LocalServices.Packaging")]
 
 [assembly: InternalsVisibleTo("Darkspyre.PostgreSQL.Inline.Runtime")]
