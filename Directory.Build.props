@@ -26,12 +26,13 @@
     <DarkspyreMobileComponentsVersion>11.0.1.6</DarkspyreMobileComponentsVersion>
     <DarkspyreMobileMauiVersion>11.0.1.0</DarkspyreMobileMauiVersion>
     <DarkspyreLocalServicesContractsVersion>11.0.10.17</DarkspyreLocalServicesContractsVersion>
-    <DarkspyreLocalServicesVersion>11.0.10.22</DarkspyreLocalServicesVersion>
+    <DarkspyreLocalServicesVersion>11.0.10.23</DarkspyreLocalServicesVersion>
     <DarkspyreLocalServicesPlatformMacOSVersion>11.0.10.13</DarkspyreLocalServicesPlatformMacOSVersion>
     <DarkspyreLocalServicesPlatformLinuxVersion>11.0.10.13</DarkspyreLocalServicesPlatformLinuxVersion>
     <DarkspyreLocalServicesPlatformWindowsVersion>11.0.10.14</DarkspyreLocalServicesPlatformWindowsVersion>
+    <DarkspyreCommonLocalIpcVersion>11.0.0.0</DarkspyreCommonLocalIpcVersion>
     <DarkspyreCommonLocalIpcPlatformMacOSVersion>11.0.0.0</DarkspyreCommonLocalIpcPlatformMacOSVersion>
-    <DarkspyreCommonLocalIpcPlatformLinuxVersion>11.0.0.0</DarkspyreCommonLocalIpcPlatformLinuxVersion>
-    <DarkspyreCommonLocalIpcPlatformWindowsVersion>11.0.0.0</DarkspyreCommonLocalIpcPlatformWindowsVersion>
+    <DarkspyreCommonLocalIpcPlatformLinuxVersion>11.0.0.2</DarkspyreCommonLocalIpcPlatformLinuxVersion>
+    <DarkspyreCommonLocalIpcPlatformWindowsVersion>11.0.0.2</DarkspyreCommonLocalIpcPlatformWindowsVersion>
   </PropertyGroup>
 </Project>

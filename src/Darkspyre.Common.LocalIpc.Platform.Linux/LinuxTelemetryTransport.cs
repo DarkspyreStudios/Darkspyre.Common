@@ -1,6 +1,5 @@
 using System.Net.Sockets;
 using System.Text;
-using Darkspyre.LocalServices.Contracts;
 
 namespace Darkspyre.LocalServices.Platform.Linux;
 

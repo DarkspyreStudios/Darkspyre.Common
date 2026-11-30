@@ -15,6 +15,7 @@
   </PropertyGroup>
   <ItemGroup>
     <ProjectReference Include="../Darkspyre.LocalServices.Contracts/Darkspyre.LocalServices.Contracts.csproj" />
+    <ProjectReference Include="../Darkspyre.Common.LocalIpc/Darkspyre.Common.LocalIpc.csproj" />
   </ItemGroup>
   <PropertyGroup><GenerateDocumentationFile>true</GenerateDocumentationFile></PropertyGroup>
 </Project>

@@ -3,8 +3,6 @@ using System.Runtime.CompilerServices;
 [assembly: InternalsVisibleTo("Darkspyre.LocalServices.Platform.MacOS")]
 [assembly: InternalsVisibleTo("Darkspyre.LocalServices.Platform.Linux")]
 [assembly: InternalsVisibleTo("Darkspyre.LocalServices.Platform.Windows")]
-[assembly: InternalsVisibleTo("Darkspyre.Common.LocalIpc.Platform.Linux")]
-[assembly: InternalsVisibleTo("Darkspyre.Common.LocalIpc.Platform.Windows")]
 [assembly: InternalsVisibleTo("Darkspyre.LocalServices.TestBackend")]
 [assembly: InternalsVisibleTo("Darkspyre.Agent.Plugins.AgenticTools.Tests")]
 [assembly: InternalsVisibleTo("Darkspyre.Agent.Plugins.Memory.Tests")]
