@@ -835,7 +835,10 @@ A locally constructed failure has no `ServiceReason`.
 `ServiceProtocol.Version` is 6. The existing handshake/discovery gate rejects a different wire version before
 subscription, metadata binding or business dispatch. There is no alternate reader or telemetry-specific restart.
 `ServiceProtocol.MaximumConnectionRequests` is `LocalIpc.ListenBacklog` from the telemetry library. The telemetry
-transport interfaces moved to `Darkspyre.Common.Telemetry`.
+transport interfaces moved to `Darkspyre.Common.Telemetry`. `LocalServicesBuild` names one build: the operating
+system, the Darkspyre.LocalServices assembly version and the protocol wire. Each platform library's
+`ServicePlatform.Build` exposes it with the operating system fixed in source and no runtime detection. Nothing pushes
+a build into telemetry; readers pull it.
 `SubscribeMessage.TelemetryBinding` and `telemetry-bind` carry copied private bootstrap values. Whole service envelopes
 are never diagnostic payloads. `RequestMessage.Telemetry` carries only opaque correlation for the one protocol RequestId;
 `InvokeAsync` uses that carrier's id for the request itself. An unobserved call keeps the ordinary new-id path.

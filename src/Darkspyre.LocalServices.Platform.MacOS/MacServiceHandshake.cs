@@ -8,7 +8,7 @@ namespace Darkspyre.LocalServices.Platform.MacOS;
 internal static class MacServiceHandshake
 {
     internal static Task<ServicePeer> AcceptAsync(Socket socket, ServiceDiscovery identity, byte[] capability, CancellationToken token)
-        => AuthenticateAsync(socket, stream => ServiceHandshake.AcceptAsync(stream, identity, capability, () => MacPeerVerification.VerifyPeer(socket), token));
+        => AuthenticateAsync(socket, stream => ServiceHandshake.AcceptAsync(stream, identity, capability, ServicePlatform.Build, () => MacPeerVerification.VerifyPeer(socket), token));
     internal static Task<ServicePeer> ConnectAsync(Socket socket, ServiceDiscovery identity, byte[] capability, HelloMessage hello, CancellationToken token)
         => AuthenticateAsync(socket, stream => ServiceHandshake.ConnectAsync(stream, identity, capability, hello, token));
     private static async Task<ServicePeer> AuthenticateAsync(Socket socket, Func<Stream, Task<ServicePeer>> handshake)

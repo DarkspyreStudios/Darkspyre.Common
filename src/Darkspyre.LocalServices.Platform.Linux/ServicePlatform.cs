@@ -8,6 +8,8 @@ public sealed partial class ServicePlatform : IServicePlatform
 {
     /// <summary>Creates the Linux driver selected by subscriber and backend composition.</summary>
     public ServicePlatform() { }
+    /// <summary>This platform's fixed local-services build identity, named in source with no runtime detection.</summary>
+    public static LocalServicesBuild Build => new("linux", typeof(ServiceControlHost).Assembly.GetName().Version!.ToString(), ServiceProtocol.Version);
     /// <inheritdoc />
     public IServiceInstallation OpenInstallation(ServiceRegistration registration) => new Installation(registration);
     /// <inheritdoc />
