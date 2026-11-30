@@ -1,0 +1,20 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <Version>$(DarkspyreCommonLocalIpcPlatformLinuxVersion)</Version>
+    <IsPackable>false</IsPackable>
+    <DebugType>portable</DebugType>
+    <EmbedUntrackedSources>true</EmbedUntrackedSources>
+    <PublishRepositoryUrl>true</PublishRepositoryUrl>
+    <Authors>Darkspyre Studios</Authors>
+    <Company>Darkspyre Studios</Company>
+    <RepositoryType>git</RepositoryType>
+    <RepositoryUrl>https://github.com/DarkspyreStudios/Darkspyre.Common</RepositoryUrl>
+  </PropertyGroup>
+  <PropertyGroup><AllowUnsafeBlocks>true</AllowUnsafeBlocks><GenerateDocumentationFile>true</GenerateDocumentationFile></PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="../Darkspyre.Common.Telemetry/Darkspyre.Common.Telemetry.csproj" />
+    <ProjectReference Include="../Darkspyre.LocalServices/Darkspyre.LocalServices.csproj" />
+    <ProjectReference Include="../Darkspyre.LocalServices.Contracts/Darkspyre.LocalServices.Contracts.csproj" />
+    <SupportedPlatform Include="linux" />
+  </ItemGroup>
+</Project>

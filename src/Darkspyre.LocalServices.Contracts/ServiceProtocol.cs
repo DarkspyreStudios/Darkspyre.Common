@@ -12,7 +12,7 @@ public static class ServiceProtocol
     /// <summary>The maximum body chunk size in bytes: the frame payload less the 93-byte final chunk header, so one chunk fills one frame.</summary>
     public const int MaximumChunkBytes = MaximumFrameBytes - 93;
     /// <summary>The maximum admitted requests per connection.</summary>
-    public const int MaximumConnectionRequests = 32;
+    public const int MaximumConnectionRequests = LocalIpc.ListenBacklog;
     /// <summary>
     /// The most of a connection's <see cref="MaximumConnectionRequests"/> requests that writes may hold, so the rest are
     /// only ever given to reads.

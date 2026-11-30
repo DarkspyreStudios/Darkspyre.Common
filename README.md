@@ -812,6 +812,10 @@ Detached writers and pumps suppress inherited execution context. These values gr
 `RemoteTelemetryBinding` is private bootstrap metadata: endpoint/capability arrays are copied on input and output,
 and its string representation is redacted. It is never an observation or provider setting.
 
+`TelemetryTransport.cs` declares `ITelemetryTransport` and `ITelemetryListener` in the `Darkspyre.LocalServices`
+namespace, so every consumer keeps its existing imports and the neutral assembly carries no platform reference.
+`LocalIpc.ListenBacklog` is the one listen backlog local listeners ask the operating system for.
+
 `TelemetryFrameCodec` writes a network-order 16-byte producer UUID plus a 32-byte capability, then little-endian
 length-prefixed camel-case primitive JSON. Each frame has one scope, at most 16 items and a 128 KiB encoded payload.
 It checks the declared length before allocation and the 4 KiB notice bound before admitting decoded values. Capability
@@ -830,6 +834,8 @@ A locally constructed failure has no `ServiceReason`.
 
 `ServiceProtocol.Version` is 6. The existing handshake/discovery gate rejects a different wire version before
 subscription, metadata binding or business dispatch. There is no alternate reader or telemetry-specific restart.
+`ServiceProtocol.MaximumConnectionRequests` is `LocalIpc.ListenBacklog` from the telemetry library. The telemetry
+transport interfaces moved to `Darkspyre.Common.Telemetry`.
 `SubscribeMessage.TelemetryBinding` and `telemetry-bind` carry copied private bootstrap values. Whole service envelopes
 are never diagnostic payloads. `RequestMessage.Telemetry` carries only opaque correlation for the one protocol RequestId;
 `InvokeAsync` uses that carrier's id for the request itself. An unobserved call keeps the ordinary new-id path.
@@ -941,12 +947,15 @@ scope produces no owned server notice. It never delays, retries or changes ordin
 
 ## Darkspyre.LocalServices.Platform.MacOS, Linux and Windows
 
-Each platform library implements `IServicePlatform` and owns native files, locks, transport and detached
-launch. Its telemetry transport separately implements `ITelemetryTransport` with an ephemeral same-user channel below
-the supplied scratch location, without service discovery/installation. Mac/Linux reuse their private directories,
-short socket addressing and peer-UID checks. Windows reuses the private directory, pipe ACL/name and peer-SID checks.
+Each platform library implements `IServicePlatform` and owns locks, the service listener and detached launch.
+The paired `Darkspyre.Common.LocalIpc.Platform.<OS>` library holds the native file calls, the private-directory,
+thread-directory, file-lease and peer-verification helpers, and the `ITelemetryTransport` implementation with an
+ephemeral same-user channel below the supplied scratch location, without service discovery/installation. Mac/Linux
+reuse their private directories, short socket addressing and peer-UID checks. Windows reuses the private directory,
+pipe ACL/name and peer-SID checks. The platform library references its LocalIpc library, and internal helpers cross
+the two assemblies through `InternalsVisibleTo`.
 The listener owns its endpoint resources; the accepting owner disposes transferred streams. Opaque endpoint bytes are
-private bootstrap data. Capability authentication and telemetry policy remain outside the platform implementation. It references Contracts and Runtime. `build/LocalServices/ServicePlatform.props` selects the
+private bootstrap data. Capability authentication and telemetry policy remain outside the platform implementation. It references LocalIpc, Contracts and Runtime. `build/LocalServices/ServicePlatform.props` selects the
 implementation from the target RID. The runtime and contracts contain no platform selection.
 The libraries build from Common without Harness build imports. The disposable fixture executable lives
 in `tests/Darkspyre.LocalServices.TestBackend`; AgentDSPlugins retains its existing lifecycle tests.
@@ -967,6 +976,16 @@ still validates the full home path.
 
 [Local service contracts and lifecycle](docs/local-services.md) describes the wire, installation and
 ownership behavior. The [shared service design](https://darkspyre.atlassian.net/browse/DSA-855) records this boundary.
+
+## Darkspyre.Common.LocalIpc.Platform.MacOS, Linux and Windows
+
+Each library holds the same-user IPC primitives its operating system's service path and telemetry transport share:
+the native syscall wrappers, the private directory and its file lease, the peer check (`MacPeerVerification` /
+`LinuxPeerVerification` through `getpeereid`/`SO_PEERCRED`, `WindowsPipeIdentity` through the pipe and process tokens,
+`WindowsPipeFactory` for the hashed pipe name and its ACL) and the `ITelemetryTransport` implementation. The service
+listeners stay in `Darkspyre.LocalServices.Platform.<OS>` and reach these helpers by reference; telemetry owners
+construct the transport directly. The sockets listen with `LocalIpc.ListenBacklog`. No service discovery,
+installation, telemetry policy or OS branching for consumers lives here.
 
 ## LocalServices packaging tool
 

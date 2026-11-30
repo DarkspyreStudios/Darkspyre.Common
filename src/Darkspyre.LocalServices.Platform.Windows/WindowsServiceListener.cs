@@ -19,10 +19,6 @@ internal sealed class WindowsServiceListener : IDisposable
     private WindowsServiceListener(WindowsServiceOwner owner, ServiceDiscovery identity, byte[] capability)
     { this.owner = owner; this.Identity = identity; this.capability = capability; }
     internal ServiceDiscovery Identity { get; }
-    // One name per runtime folder and user, so two copies of the app, each with its own folder, never share a pipe.
-    internal static string PipeName(WindowsPrivateDirectory directory)
-        => "Darkspyre." + Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(
-            directory.Path.ToUpperInvariant() + "\n" + WindowsFileSecurity.User.Value)));
     internal static WindowsServiceListener Bind(WindowsServiceOwner owner, ServiceFamily family, Guid storeId, string buildDigest, string layoutId, Guid epoch)
     {
         var identity = new ServiceDiscovery(family, ServiceProtocol.Version, epoch, storeId, buildDigest, layoutId);
@@ -37,23 +33,12 @@ internal sealed class WindowsServiceListener : IDisposable
         var listener = new WindowsServiceListener(owner, identity, RandomNumberGenerator.GetBytes(32));
         try
         {
-            listener.pending = CreatePipe(owner.RuntimeDirectory, first: true);
+            listener.pending = WindowsPipeFactory.CreatePipe(owner.RuntimeDirectory, first: true);
             owner.RuntimeDirectory.PublishPrivateFile(identity.CapabilityName, listener.capability, 4096);
             owner.RuntimeDirectory.PublishPrivateFile(ServiceDiscoveryMetadata.FileName, ServiceDiscoveryMetadata.Serialize(identity), 4096);
             return listener;
         }
         catch { listener.Dispose(); throw; }
-    }
-    internal static NamedPipeServerStream CreatePipe(WindowsPrivateDirectory directory, bool first)
-    {
-        var security = new PipeSecurity();
-        security.SetOwner(WindowsFileSecurity.User);
-        security.SetAccessRuleProtection(true, false);
-        security.AddAccessRule(new PipeAccessRule(new SecurityIdentifier(WellKnownSidType.NetworkSid, null), PipeAccessRights.FullControl, AccessControlType.Deny));
-        security.AddAccessRule(new PipeAccessRule(WindowsFileSecurity.User, PipeAccessRights.FullControl, AccessControlType.Allow));
-        return NamedPipeServerStreamAcl.Create(PipeName(directory), PipeDirection.InOut,
-            NamedPipeServerStream.MaxAllowedServerInstances, PipeTransmissionMode.Byte,
-            PipeOptions.Asynchronous | (first ? PipeOptions.FirstPipeInstance : 0), 0, 0, security);
     }
     internal async Task<ServicePeer> AcceptAuthenticatedAsync(CancellationToken cancellationToken)
     {
@@ -71,7 +56,7 @@ internal sealed class WindowsServiceListener : IDisposable
             lock (this.gate)
             {
                 ObjectDisposedException.ThrowIf(this.disposed, this);
-                this.pending = CreatePipe(this.owner.RuntimeDirectory, first: false);
+                this.pending = WindowsPipeFactory.CreatePipe(this.owner.RuntimeDirectory, first: false);
             }
             NamedPipeServerStream connected = pipe;
             ServicePeer peer = await ServiceHandshake.AcceptAsync(connected, this.Identity, this.capability,

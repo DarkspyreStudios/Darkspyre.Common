@@ -31,7 +31,7 @@ public sealed class WindowsTelemetryTransport : ITelemetryTransport
         string path = EndpointEncoding.GetString(endpoint.Span);
         using WindowsPrivateDirectory directory = WindowsPrivateDirectory.OpenExisting(path)
             ?? throw new IOException("The telemetry endpoint is unavailable.");
-        var pipe = new NamedPipeClientStream(".", WindowsServiceListener.PipeName(directory), PipeDirection.InOut,
+        var pipe = new NamedPipeClientStream(".", WindowsPipeFactory.PipeName(directory), PipeDirection.InOut,
             PipeOptions.Asynchronous, TokenImpersonationLevel.Identification, HandleInheritability.None);
         try
         {
@@ -57,7 +57,7 @@ public sealed class WindowsTelemetryTransport : ITelemetryTransport
         {
             this.directory = directory;
             this.endpoint = EndpointEncoding.GetBytes(directory.Path);
-            this.pending = WindowsServiceListener.CreatePipe(directory, first: true);
+            this.pending = WindowsPipeFactory.CreatePipe(directory, first: true);
         }
 
         public ReadOnlyMemory<byte> Endpoint => this.endpoint.ToArray();
@@ -78,7 +78,7 @@ public sealed class WindowsTelemetryTransport : ITelemetryTransport
                 lock (this.gate)
                 {
                     ObjectDisposedException.ThrowIf(this.disposed, this);
-                    this.pending = WindowsServiceListener.CreatePipe(this.directory, first: false);
+                    this.pending = WindowsPipeFactory.CreatePipe(this.directory, first: false);
                 }
                 WindowsPipeIdentity.VerifyClient(pipe);
                 NamedPipeServerStream result = pipe;

@@ -16,4 +16,5 @@
     <SupportedPlatform Include="macos" />
   </ItemGroup>
   <ItemGroup><ProjectReference Include="../Darkspyre.LocalServices.Contracts/Darkspyre.LocalServices.Contracts.csproj" /></ItemGroup>
+  <ItemGroup><ProjectReference Include="../Darkspyre.Common.LocalIpc.Platform.MacOS/Darkspyre.Common.LocalIpc.Platform.MacOS.csproj" /></ItemGroup>
 </Project>
