@@ -826,6 +826,8 @@ subscription, metadata binding or business dispatch. There is no alternate reade
 are never diagnostic payloads. `RequestMessage.Telemetry` carries only opaque correlation for the one protocol RequestId;
 `InvokeAsync` uses that carrier's id for the request itself. An unobserved call keeps the ordinary new-id path.
 `ServiceCallWait.RequestId` identifies that same call and never identifies it by operation name alone.
+A correlated call delivers its actual aggregate frame wait even below `ReportedFrameWait`; ordinary call reporting and
+the client's general log observer keep that threshold. Missing metadata is not an inferred zero wait.
 
 ## Darkspyre.LocalServices
 
