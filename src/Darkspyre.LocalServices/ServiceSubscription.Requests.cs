@@ -16,8 +16,8 @@ public sealed partial class ServiceSubscription
     /// <summary>Receives service invalidations on this subscription.</summary>
     public event Action<EventMessage>? EventReceived;
 
-    /// <summary>Reports a call of this subscription that waited at least <see cref="ServiceProtocol.ReportedFrameWait"/>
-    /// for its turn on the connection, once, as the call ends.</summary>
+    /// <summary>Reports each correlated call's actual aggregate frame wait, and an uncorrelated call at the existing
+    /// <see cref="ServiceProtocol.ReportedFrameWait"/> threshold, once as the call ends.</summary>
     /// <gotcha>A handler that throws is ignored: a report never changes a call's outcome.</gotcha>
     public event Action<ServiceCallWait>? CallWaited;
 
@@ -118,14 +118,14 @@ public sealed partial class ServiceSubscription
                 call.Transfer?.Dispose();
                 call.Finished.TrySetResult();
             }
-            Report(requestId, operation, requestClass, waits.Total);
+            Report(requestId, operation, requestClass, waits.Total, telemetry is not null);
         }
     }
 
     // One line per call, not per frame: the sum of the waits of this call's own frames, raised once as the call ends.
-    private void Report(Guid requestId, string operation, ServiceRequestClass requestClass, TimeSpan waited)
+    private void Report(Guid requestId, string operation, ServiceRequestClass requestClass, TimeSpan waited, bool correlated)
     {
-        if (waited < ServiceProtocol.ReportedFrameWait) return;
+        if (!correlated && waited < ServiceProtocol.ReportedFrameWait) return;
         try { this.CallWaited?.Invoke(new(requestId, operation, requestClass, waited)); }
         // A report must never turn a successful call into a failed one, so a handler's failure ends here.
         catch (Exception) { }
