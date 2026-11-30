@@ -265,6 +265,11 @@ MarkdownPipeline pipeline = MarkdownSafety.Build(builder);                  // t
   target is a link only when the source's `Accepts` is true. A refused link shows as its own text, a refused image is
   emptied and a refused autolink becomes literal text. `MarkdownLinkSpan` is the span a source's `Find` returns; the
   desktop viewer uses `Find` to add links to plain text.
+- `IMarkdownLinkSource.LinksCodeSpans` says whether the desktop viewer also links a code span whose whole trimmed text
+  `Accepts` accepts; the default is true. `MarkdownFileTargets.Instance` is the file-path source the remote transcript
+  uses: `Accepts` is true for every non-empty target without a URI scheme of two or more characters, so a relative or
+  absolute path, and false for `javascript:`, `file:` and `data:` targets; its `Find` returns no spans and it links no
+  code spans, so only Markdown links draw as links and what the path names is the remote Harness's decision.
 - `Mermaid/` holds the diagram renderer, which has no UI types. `IMermaidRenderer.RenderSvgAsync(source, theme, token)` returns
   the SVG for a diagram, or null when it cannot be drawn. `MermaiderRenderer` is the one implementation: Mermaider draws the
   diagram, then `SvgCssFlattener` resolves the CSS custom properties and colour mixes in its SVG to literals so a renderer
@@ -529,7 +534,8 @@ and inline code and code blocks take `font-code` at `font-size-code`. LiveMarkdo
   pipeline: an http, https or mailto target is still checked as above, every other target is a link only when the
   source's `Accepts` is true, and a refused link shows as its own text, not as an inert link. The source also adds
   links: each span its `Find` returns in plain text outside links, with adjacent literals searched as one text, and
-  each code span whose whole trimmed text it accepts. `Find` and `Accepts` may run off the UI thread; a click on a link
+  each code span whose whole trimmed text it accepts, but only when the source's `LinksCodeSpans` is true. `Find` and
+  `Accepts` may run off the UI thread; a click on a link
   that is not a web or mail address activates only when `Accepts` is true for its target. Setting the source parses the
   whole text again. When the source raises `Changed`, the viewer parses the shown text again on a worker thread and
   compares its links with the drawn document's there; the UI thread draws the new document only when a link changed and
