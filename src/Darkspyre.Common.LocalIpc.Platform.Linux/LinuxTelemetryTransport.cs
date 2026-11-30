@@ -1,13 +1,11 @@
 using System.Net.Sockets;
-using System.Runtime.Versioning;
 using System.Text;
 using Darkspyre.LocalServices.Contracts;
 
-namespace Darkspyre.LocalServices.Platform.MacOS;
+namespace Darkspyre.LocalServices.Platform.Linux;
 
-/// <summary>Owns ephemeral same-user telemetry sockets using the existing private-directory and peer seams.</summary>
-[SupportedOSPlatform("macos")]
-public sealed class MacTelemetryTransport : ITelemetryTransport
+/// <summary>Owns ephemeral same-user telemetry sockets through Linux's existing private-directory and peer seams.</summary>
+public sealed class LinuxTelemetryTransport : ITelemetryTransport
 {
     private const string SocketName = "ingress.sock";
     private static readonly UTF8Encoding EndpointEncoding = new(false, true);
@@ -16,14 +14,14 @@ public sealed class MacTelemetryTransport : ITelemetryTransport
     public Task<ITelemetryListener> ListenAsync(string privateScratchDirectory, CancellationToken cancellationToken = default)
     {
         cancellationToken.ThrowIfCancellationRequested();
-        var directory = MacPrivateDirectory.OpenOrCreate(Path.Combine(privateScratchDirectory, "telemetry-" + Guid.NewGuid().ToString("N")));
+        var directory = LinuxPrivateDirectory.OpenOrCreate(Path.Combine(privateScratchDirectory, "telemetry-" + Guid.NewGuid().ToString("N")));
         Socket? socket = null;
         try
         {
             socket = new Socket(AddressFamily.Unix, SocketType.Stream, ProtocolType.Unspecified);
-            MacThreadDirectory.Run(directory, () => { socket.Bind(new UnixDomainSocketEndPoint(SocketName)); return true; });
+            socket.Bind(new UnixDomainSocketEndPoint(SocketPath(directory)));
             File.SetUnixFileMode(Path.Combine(directory.Path, SocketName), UnixFileMode.UserRead | UnixFileMode.UserWrite);
-            socket.Listen(ServiceProtocol.MaximumConnectionRequests);
+            socket.Listen(LocalIpc.ListenBacklog);
             return Task.FromResult<ITelemetryListener>(new Listener(directory, socket));
         }
         catch
@@ -38,32 +36,26 @@ public sealed class MacTelemetryTransport : ITelemetryTransport
     }
 
     /// <inheritdoc />
-    public Task<Stream> ConnectAsync(ReadOnlyMemory<byte> endpoint, CancellationToken cancellationToken = default)
+    public async Task<Stream> ConnectAsync(ReadOnlyMemory<byte> endpoint, CancellationToken cancellationToken = default)
     {
         cancellationToken.ThrowIfCancellationRequested();
         string path = EndpointEncoding.GetString(endpoint.Span);
         if (Path.GetFileName(path) != SocketName) throw new InvalidDataException("The telemetry endpoint is invalid.");
-        using MacPrivateDirectory directory = MacPrivateDirectory.OpenExisting(Path.GetDirectoryName(path)!)
+        using LinuxPrivateDirectory directory = LinuxPrivateDirectory.OpenExisting(Path.GetDirectoryName(path)!)
             ?? throw new IOException("The telemetry endpoint is unavailable.");
         var socket = new Socket(AddressFamily.Unix, SocketType.Stream, ProtocolType.Unspecified);
         try
         {
-            // The thread-relative connect stays synchronous; cancellation closes that owned socket if its backlog stalls.
-            using CancellationTokenRegistration cancellation = cancellationToken.UnsafeRegister(static state => ((Socket)state!).Dispose(), socket);
-            MacThreadDirectory.Run(directory, () => { socket.Connect(new UnixDomainSocketEndPoint(SocketName)); return true; });
-            cancellationToken.ThrowIfCancellationRequested();
-            MacServiceHandshake.VerifyPeer(socket);
-            return Task.FromResult<Stream>(new NetworkStream(socket, ownsSocket: true));
+            await socket.ConnectAsync(new UnixDomainSocketEndPoint(SocketPath(directory)), cancellationToken).ConfigureAwait(false);
+            LinuxPeerVerification.VerifyPeer(socket);
+            return new NetworkStream(socket, ownsSocket: true);
         }
-        catch
-        {
-            socket.Dispose();
-            cancellationToken.ThrowIfCancellationRequested();
-            throw;
-        }
+        catch { socket.Dispose(); throw; }
     }
 
-    private sealed class Listener(MacPrivateDirectory directory, Socket socket) : ITelemetryListener
+    private static string SocketPath(LinuxPrivateDirectory directory) => $"/proc/self/fd/{directory.Handle.DangerousGetHandle()}/{SocketName}";
+
+    private sealed class Listener(LinuxPrivateDirectory directory, Socket socket) : ITelemetryListener
     {
         private readonly byte[] endpoint = EndpointEncoding.GetBytes(Path.Combine(directory.Path, SocketName));
         private int disposed;
@@ -75,7 +67,7 @@ public sealed class MacTelemetryTransport : ITelemetryTransport
             Socket peer = await socket.AcceptAsync(cancellationToken).ConfigureAwait(false);
             try
             {
-                MacServiceHandshake.VerifyPeer(peer);
+                LinuxPeerVerification.VerifyPeer(peer);
                 return new NetworkStream(peer, ownsSocket: true);
             }
             catch { peer.Dispose(); throw; }

@@ -21,7 +21,7 @@ internal static class WindowsServiceClient
         try
         {
             if (capability.Length != 32) throw new AuthenticationException("The local service capability has an invalid length.");
-            pipe = new NamedPipeClientStream(".", WindowsServiceListener.PipeName(runtime), PipeDirection.InOut, PipeOptions.Asynchronous,
+            pipe = new NamedPipeClientStream(".", WindowsPipeFactory.PipeName(runtime), PipeDirection.InOut, PipeOptions.Asynchronous,
                 TokenImpersonationLevel.Identification, HandleInheritability.None);
             // Discovery may outlive a crashed owner. Probe once; the shared connector owns launch/retry deadlines.
             await pipe.ConnectAsync(0, cancellationToken).ConfigureAwait(false);
