@@ -621,11 +621,11 @@ A Razor class library (`net11.0`, no MAUI) of what every Darkspyre mobile app's 
 
 | Item | Holds |
 | --- | --- |
-| `MarkdownView` | Renders Markdown as HTML for transcript entries, streaming text and prompt messages |
+| `MarkdownView` | Renders Markdown as HTML for transcript entries, streaming text and prompt messages. With a `FileLinkTapped` callback it keeps `MarkdownFileTargets` file-path targets as links and calls the callback on a tap |
 | `wwwroot/mobile.css` | The mobile theme: light and dark colours, `header`, dense `list` and `row`, `empty`, `card`, `button`, `input`, `icon`, `error`, the Markdown styles and the code colours |
 | `Icons/` | `Prompt`, the desktop's Prompts panel icon (`AppIcons.Prompt`), and Lucide icons as inline SVG components (`Camera`, `ChevronLeft`, `ChevronRight`, `Download`, `Folder`, `Image`, `LogIn`, `LogOut`, `MessageSquare`, `Monitor`, `Paperclip`, `RefreshCw`, `Send`, `Settings`, `TriangleAlert`, `X`) drawn in the current text colour; `Class` adds classes after `icon`. `FileKindIcon` (`Kind` of `FileKind` Image, Pdf, Office, Text or Other) draws the attachment file-kind icons from `AttachmentIconPaths`, the artwork the desktop's attachment icons use |
 | `wwwroot/highlight/` | highlight.js 11.11.1, the common-languages build, and its licence |
-| `wwwroot/markdown.js` | `highlightNew(element)` and `readMermaidTheme(element)` |
+| `wwwroot/markdown.js` | `highlightNew(element)`, `readMermaidTheme(element)` and `interceptFileLinks(element, callback)` |
 
 ### Starting it
 
@@ -648,6 +648,12 @@ A screen writes `<MarkdownView Text="@text" />`.
   links; every other link or autolink target, relative ones and `javascript:` included, shows as its own text. Raw HTML
   shows as text, and no attribute, style or embed reaches the page. The HTML is parsed again only when `Text` changes or a
   diagram has finished drawing.
+- With `FileLinkTapped` set, `MarkdownView` parses with a second pipeline built on `MarkdownFileTargets`, so Markdown links
+  whose targets are file paths, relative or absolute, stay links; plain text and code spans stay text. After the first
+  render it calls `interceptFileLinks` once with a `DotNetObjectReference` to itself, and the script's one click listener
+  turns a tap on a link that is not http, https or mailto into `FileLinkActivated`, which raises the callback instead of
+  navigating. The reference is disposed with the view; a page without the function leaves taps navigating as before.
+  Without the callback the view is unchanged, so the phone's file-preview screens keep showing file targets as text.
 - A closed `mermaid` fence shows as a code block until it is drawn. After a render that holds one, `MarkdownView` calls
   `readMermaidTheme`, which reads `--panel`, `--text`, `--line`, `--accent` and `--font-body` from `mobile.css` as the diagram's
   `MermaidTheme` (a value that is not `#rrggbb`, or a page without the function, leaves every fence as code), draws each closed
@@ -660,7 +666,8 @@ A screen writes `<MarkdownView Text="@text" />`.
   highlight.js fails on, stays plain text, and a missing or failing script leaves every block plain; no error reaches
   the renderer. highlight.js wraps text in `span` classes and runs no content.
 - A tapped link navigates the web view unless the host keeps it on the app's pages; a MAUI app uses
-  `UseDarkspyreLinkPolicy` from `Darkspyre.Mobile.Maui`.
+  `UseDarkspyreLinkPolicy` from `Darkspyre.Mobile.Maui`. A `FileLinkTapped` callback intercepts file-link taps before
+  that policy sees them.
 - The desktop keeps plain code blocks; only the mobile view colours them.
 
 ### Tests
