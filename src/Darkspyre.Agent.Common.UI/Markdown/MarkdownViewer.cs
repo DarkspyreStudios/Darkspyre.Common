@@ -430,7 +430,8 @@ public sealed class MarkdownViewer : TemplatedControl
 
     /// <summary>
     /// Makes links the source finds: in plain text outside links, each span <see cref="IMarkdownLinkSource.Find"/>
-    /// returns, and a code span whose whole trimmed text the source accepts. Adjacent literals are searched as one text,
+    /// returns, and, when <see cref="IMarkdownLinkSource.LinksCodeSpans"/> is true, a code span whose whole trimmed text
+    /// the source accepts. Adjacent literals are searched as one text,
     /// because Markdig splits text at characters such as an unmatched underscore.
     /// </summary>
     private sealed class FileLinks(IMarkdownLinkSource source) : IMarkdownExtension
@@ -480,6 +481,7 @@ public sealed class MarkdownViewer : TemplatedControl
 
         private void LinkCode(Markdig.Syntax.Inlines.CodeInline code)
         {
+            if (!source.LinksCodeSpans) return;
             string target = code.Content.Trim();
             if (target.Length == 0 || MarkdownSafety.IsWebTarget(target) || !source.Accepts(target)) return;
             LinkInline link = new(target, string.Empty) { Span = code.Span, IsClosed = true };
