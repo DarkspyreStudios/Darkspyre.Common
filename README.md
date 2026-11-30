@@ -988,7 +988,10 @@ the native syscall wrappers, the private directory and its file lease, the peer 
 `WindowsPipeFactory` for the hashed pipe name and its ACL) and the `ITelemetryTransport` implementation. The service
 listeners stay in `Darkspyre.LocalServices.Platform.<OS>` and reach these helpers by reference; telemetry owners
 construct the transport directly. The sockets listen with `LocalIpc.ListenBacklog`. No service discovery,
-installation, telemetry policy or OS branching for consumers lives here.
+installation, telemetry policy or OS branching for consumers lives here. The neutral `Darkspyre.Common.LocalIpc`
+library holds the shared `ServiceDirectory` abstraction and `IServicePackageLease`; `Darkspyre.LocalServices` and the
+Linux/Windows LocalIpc libraries reference it, `Darkspyre.LocalServices.Contracts` carries the lease contract for
+service consumers, and no LocalIpc library references `Darkspyre.LocalServices` or its contracts.
 
 ## LocalServices packaging tool
 

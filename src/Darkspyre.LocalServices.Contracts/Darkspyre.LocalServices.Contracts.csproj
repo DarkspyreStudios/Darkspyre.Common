@@ -12,6 +12,7 @@
   </PropertyGroup>
   <ItemGroup>
     <ProjectReference Include="../Darkspyre.Common.Telemetry/Darkspyre.Common.Telemetry.csproj" />
+    <ProjectReference Include="../Darkspyre.Common.LocalIpc/Darkspyre.Common.LocalIpc.csproj" />
   </ItemGroup>
   <PropertyGroup><GenerateDocumentationFile>true</GenerateDocumentationFile></PropertyGroup>
 </Project>

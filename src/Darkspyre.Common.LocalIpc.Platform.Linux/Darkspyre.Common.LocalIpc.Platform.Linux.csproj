@@ -13,8 +13,7 @@
   <PropertyGroup><AllowUnsafeBlocks>true</AllowUnsafeBlocks><GenerateDocumentationFile>true</GenerateDocumentationFile></PropertyGroup>
   <ItemGroup>
     <ProjectReference Include="../Darkspyre.Common.Telemetry/Darkspyre.Common.Telemetry.csproj" />
-    <ProjectReference Include="../Darkspyre.LocalServices/Darkspyre.LocalServices.csproj" />
-    <ProjectReference Include="../Darkspyre.LocalServices.Contracts/Darkspyre.LocalServices.Contracts.csproj" />
+    <ProjectReference Include="../Darkspyre.Common.LocalIpc/Darkspyre.Common.LocalIpc.csproj" />
     <SupportedPlatform Include="linux" />
   </ItemGroup>
 </Project>

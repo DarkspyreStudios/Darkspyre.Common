@@ -161,12 +161,6 @@ public sealed record ServiceStartupState(Guid Id, ReadOnlyMemory<byte> Value);
 /// <param name="OwnerEvidence">Copied owner evidence; only that owner decodes it.</param>
 public sealed record ServiceStartupFailure(Guid AttemptId, string BuildDigest, string Stage, string ErrorCode,
     string ErrorType, string Message, string OutputPath, ReadOnlyMemory<byte>? OwnerEvidence);
-/// <summary>An OS-held lease keeping an immutable package alive.</summary>
-public interface IServicePackageLease : IDisposable
-{
-    /// <summary>Whether this lease still holds its native resource.</summary>
-    bool IsHeld { get; }
-}
 /// <summary>Exit observation without authority to terminate the detached backend.</summary>
 /// <param name="AttemptId">The reserved launch attempt identity.</param>
 /// <param name="ProcessId">The detached process identity.</param>

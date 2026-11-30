@@ -6,6 +6,7 @@
     <Project Path="src/Darkspyre.LocalServices.Platform.MacOS/Darkspyre.LocalServices.Platform.MacOS.csproj" />
     <Project Path="src/Darkspyre.LocalServices.Platform.Linux/Darkspyre.LocalServices.Platform.Linux.csproj" />
     <Project Path="src/Darkspyre.LocalServices.Platform.Windows/Darkspyre.LocalServices.Platform.Windows.csproj" />
+    <Project Path="src/Darkspyre.Common.LocalIpc/Darkspyre.Common.LocalIpc.csproj" />
     <Project Path="src/Darkspyre.Common.LocalIpc.Platform.MacOS/Darkspyre.Common.LocalIpc.Platform.MacOS.csproj" />
     <Project Path="src/Darkspyre.Common.LocalIpc.Platform.Linux/Darkspyre.Common.LocalIpc.Platform.Linux.csproj" />
     <Project Path="src/Darkspyre.Common.LocalIpc.Platform.Windows/Darkspyre.Common.LocalIpc.Platform.Windows.csproj" />
