@@ -284,6 +284,12 @@ public sealed class GitClient
         this.reader.ReadStatusAsync(repository, cancellationToken);
 
     /// <summary>
+    /// The paths of the request that Git ignores, in request order. A tracked path is never ignored.
+    /// </summary>
+    public Task<IReadOnlyList<string>> ReadIgnoredAsync(GitIgnoredRequest request, CancellationToken cancellationToken = default) =>
+        this.reader.ReadIgnoredAsync(request, cancellationToken);
+
+    /// <summary>
     /// Reads one page of commit summaries reachable from a revision, newest first, optionally limited to commits that touch
     /// the named paths. The revision resolves once; every path filter must be readable in the path policy.
     /// </summary>

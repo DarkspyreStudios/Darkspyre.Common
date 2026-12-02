@@ -67,6 +67,33 @@ internal sealed partial class GitRepositoryReader
         return new(true, merged.Mode, new MemoryStream(bytes, writable: false));
     }
 
+    /// <summary>
+    /// The request paths that the repository's ignore rules exclude, in request order. The paths ride NUL-separated on
+    /// the standard input of one <c>check-ignore -z --stdin</c>, so no batch cap applies and a tracked path is never
+    /// reported. An empty request runs no Git.
+    /// </summary>
+    internal async Task<IReadOnlyList<string>> ReadIgnoredAsync(GitIgnoredRequest request, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(request);
+        if (request.Paths is null) throw new ArgumentException("An ignore check needs a list of worktree-relative paths.", nameof(request));
+        if (request.Paths.Count == 0) return [];
+        foreach (string path in request.Paths)
+            if (path is null || !GitPaths.IsRelativePath(path)) throw new ArgumentException("The path must lie inside the repository.", nameof(request));
+        GitLayout layout = await this.OpenAsync(request.Repository, cancellationToken).ConfigureAwait(false);
+        List<byte> input = [];
+        foreach (string path in request.Paths)
+        {
+            input.AddRange(Encoding.UTF8.GetBytes(path));
+            input.Add(0);
+        }
+        GitRunResult result = await this.RunAsync(layout.WorktreePath, ["check-ignore", "-z", "--stdin"], null,
+            input.ToArray(), cancellationToken).ConfigureAwait(false);
+        if (result.Exit.ExitCode == 1 && result.Output.Length == 0) return []; // None of the paths is ignored.
+        GitOperationChecks.Check(result, "read repository");
+        HashSet<string> ignored = [.. NulFields(result.Output)];
+        return [.. request.Paths.Where(ignored.Contains)];
+    }
+
     /// <summary>One <c>ls-files --stage -z</c> record: mode, object ID, stage digit and path.</summary>
     private sealed record IndexRecord(string Mode, string ObjectId, char Stage, string Path);
 

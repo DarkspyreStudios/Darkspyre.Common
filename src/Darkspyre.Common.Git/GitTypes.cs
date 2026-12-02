@@ -369,6 +369,10 @@ public sealed record GitCommitSummary(string Oid, IReadOnlyList<string> Parents,
 /// <param name="Commits">The page's commits, newest first.</param>
 /// <param name="HasMore">True when more commits follow this page.</param>
 public sealed record GitHistoryPage(string ResolvedOid, IReadOnlyList<GitCommitSummary> Commits, bool HasMore);
+/// <summary>Paths to test against a repository's ignore rules.</summary>
+/// <param name="Repository">A directory inside the worktree.</param>
+/// <param name="Paths">Worktree-relative paths with '/' separators. Each must lie inside the worktree.</param>
+public sealed record GitIgnoredRequest(string Repository, IReadOnlyList<string> Paths);
 /// <summary>A request to compare the ancestry of two revisions.</summary>
 /// <param name="Repository">A directory inside the repository.</param>
 /// <param name="Left">The first revision.</param>

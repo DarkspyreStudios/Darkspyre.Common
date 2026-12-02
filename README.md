@@ -111,6 +111,8 @@ The `GitClient` operations check paths through the path policy, take the reposit
 - `ReadFileAtIndexAsync` lists the path with `ls-files --stage -z` and reads its stage-zero blob through the blob reader,
   with the same header byte check as a commit read. A path with only conflict stages throws `NotClean`; a path the
   index does not hold returns `Present` false.
+- `ReadIgnoredAsync` sends the requested paths NUL-separated on the standard input of one `check-ignore -z --stdin`:
+  the ignored ones come back in request order, a tracked path is never reported, and an empty request runs no Git.
 - `ReadBranchesAsync` lists `refs/heads/` and `refs/remotes/origin/` with one `for-each-ref`: each branch's commit, a
   local branch's upstream and the worktree it is checked out in. Symbolic refs such as `origin/HEAD` are left out, and
   a worktree the path policy refuses is reported as null.
