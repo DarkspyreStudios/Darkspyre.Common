@@ -86,7 +86,9 @@ internal sealed partial class GitRepositoryReader
             input.AddRange(Encoding.UTF8.GetBytes(path));
             input.Add(0);
         }
-        GitRunResult result = await this.RunAsync(layout.WorktreePath, ["check-ignore", "-z", "--stdin"], null,
+        // check-ignore rejects the reader's --literal-pathspecs global ("pathspec magic not supported"), and --stdin
+        // takes plain paths rather than pathspecs, so this command runs without the prefix, still live-only.
+        GitRunResult result = await this.git.RunReadAsync(layout.WorktreePath, ["check-ignore", "-z", "--stdin"], null,
             input.ToArray(), cancellationToken).ConfigureAwait(false);
         if (result.Exit.ExitCode == 1 && result.Output.Length == 0) return []; // None of the paths is ignored.
         GitOperationChecks.Check(result, "read repository");
