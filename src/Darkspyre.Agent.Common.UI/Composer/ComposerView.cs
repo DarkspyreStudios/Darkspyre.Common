@@ -81,7 +81,7 @@ public sealed class ComposerView : UserControl
         {
             args.Handled = true;
             _ = this.PasteAsync();
-        }, RoutingStrategies.Tunnel);
+        });
         this.attachments.Classes.Add("attachments");
         this.notes.Children.Add(this.workspaceNote);
         this.notes.Children.Add(this.attachError);
