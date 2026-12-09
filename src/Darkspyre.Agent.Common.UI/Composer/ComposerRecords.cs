@@ -43,7 +43,8 @@ public sealed record ComposerState(Guid? SessionId, string Draft, long DraftRevi
 /// <param name="Key">The chip's identity: the draft attachment's id, or the prepared attachment's position.</param>
 /// <param name="Name">The attachment's display name.</param>
 /// <param name="Preview">The attachment's presentation, or null.</param>
-public sealed record ComposerChip(string Key, string Name, TranscriptPreview? Preview);
+/// <param name="Tooltip">The attachment's tooltip, or null.</param>
+public sealed record ComposerChip(string Key, string Name, TranscriptPreview? Preview, string? Tooltip);
 
 /// <summary>The owner actions the composer calls.</summary>
 /// <param name="DraftChanged">The draft text changed.</param>

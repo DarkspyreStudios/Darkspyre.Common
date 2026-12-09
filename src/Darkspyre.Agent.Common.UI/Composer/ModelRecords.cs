@@ -16,7 +16,8 @@ public sealed record ModelSectionRow(string Key, string Title, string? Note, Sho
 /// <param name="Availability">The model's availability label, or null.</param>
 /// <param name="Details">The availability label's tooltip, or null.</param>
 /// <param name="Unavailable">True when the model is reported unavailable.</param>
-public sealed record ModelRow(string Key, string Label, string? Availability, string? Details, bool Unavailable);
+/// <param name="Choosable">True when the row can be selected.</param>
+public sealed record ModelRow(string Key, string Label, string? Availability, string? Details, bool Unavailable, bool Choosable);
 
 /// <summary>One bounded choice, such as a thinking level or service tier.</summary>
 /// <param name="Value">The value the owner receives when the choice is made.</param>

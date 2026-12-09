@@ -24,7 +24,7 @@ public static class ModelPicker
             MinimumPrefixLength = 0,
             FilterMode = AutoCompleteFilterMode.Custom,
             ItemFilter = (typed, item) => item is ModelPickerItem line && line.Matches(typed),
-            ItemSelector = (typed, item) => item is ModelPickerItem { Model: not null } line ? line.Model.Label : typed ?? string.Empty,
+            ItemSelector = (typed, item) => item is ModelPickerItem { Model: { Choosable: true } } line ? line.Model.Label : typed ?? string.Empty,
             ItemTemplate = new FuncDataTemplate<ModelPickerItem>((line, _) => line?.View()),
         };
         void Open()
@@ -36,7 +36,7 @@ public static class ModelPicker
         void Restore()
         {
             // A chosen model's name is already in the text; anything else, a typed filter or a header, gives way to the current name.
-            if (box.SelectedItem is not ModelPickerItem { Model: not null }) box.Text = current();
+            if (box.SelectedItem is not ModelPickerItem { Model: { Choosable: true } }) box.Text = current();
         }
         box.GotFocus += (_, _) => Open();
         // A model stays in focus after it is chosen, so a press on the text opens the list again; a press while the person
@@ -70,12 +70,13 @@ public static class ModelPicker
             foreach (ModelRow model in section.Models) items.Add(new ModelPickerItem(section, model));
         }
         box.ItemsSource = items;
-        box.SelectedItem = items.FirstOrDefault(item => item.Model is { Key: not null } && item.Model.Key == selectedKey);
+        if (!box.IsKeyboardFocusWithin)
+            box.SelectedItem = items.FirstOrDefault(item => item.Model is { Choosable: true } && item.Model.Key == selectedKey);
     }
 
     /// <summary>The selected model row, or null when the selection is absent or a section header.</summary>
     public static ModelRow? Selected(AutoCompleteBox box) =>
-        box.SelectedItem is ModelPickerItem { Model: not null } line ? line.Model : null;
+        box.SelectedItem is ModelPickerItem { Model: { Choosable: true } } line ? line.Model : null;
 }
 
 /// <summary>One line of the model picker: a section header or one of its model rows.</summary>

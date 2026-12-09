@@ -5,6 +5,7 @@ using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.Layout;
 
+using Darkspyre.Agent.Common.UI.Composition;
 using Darkspyre.Agent.Common.UI.Controls;
 using Darkspyre.Agent.Common.UI.Errors;
 using Darkspyre.Agent.Common.UI.Icons;
@@ -52,6 +53,7 @@ public sealed class ComposerView : UserControl
     private readonly Icon send = new() { Source = AppIcons.Send, Width = 16, Height = 16 };
     private readonly Icon stop = new() { Source = AppIcons.Stop, Width = 16, Height = 16 };
     private readonly Border box = new();
+    private readonly CompositionTarget target;
     private KeyedViews<string, ComposerChip, AttachmentChip> chips;
     private ComposerState state = new(null, string.Empty, 0, null, false, false, false, null, false, false, ShownList<ComposerChip>.Empty, null, null, null, null);
     private bool syncing;
@@ -141,8 +143,13 @@ public sealed class ComposerView : UserControl
         });
         this.box.AddHandler(DragDrop.DragLeaveEvent, (_, _) => this.box.Classes.Remove("composer-drop-target"));
         this.box.AddHandler(DragDrop.DropEvent, (_, args) => _ = this.DropAsync(args));
-        this.Content = this.box;
+        this.target = new CompositionTarget { TargetName = "composer", Content = this.box };
+        this.target.Classes.Add("composer-container");
+        this.Content = this.target;
     }
+
+    /// <summary>The composer's owner-scoped composition target.</summary>
+    public CompositionTarget Target => this.target;
 
     /// <summary>The prompt input, for the owner to restore focus when appropriate.</summary>
     public IInputElement Input => this.prompt;
@@ -233,7 +240,7 @@ public sealed class ComposerView : UserControl
             if (this.prompt.Text != value) this.prompt.Text = value;
         }
         finally { this.syncing = false; }
-        this.state = this.state with { Draft = value };
+        this.state = this.state with { Draft = value, Suggestion = value.Length > 0 ? null : this.state.Suggestion };
         this.menu?.Show(this.state);
         _ = this.actions.DraftChanged(value);
     }
@@ -267,10 +274,10 @@ public sealed class ComposerView : UserControl
                     return;
                 }
             }
-            if (this.state.SessionId == submittedSession && this.state.DraftRevision == submittedRevision
-                && (this.prompt.Text ?? string.Empty) == submitted) await this.actions.Send();
         }
         finally { this.sending.Remove(submittedSession); }
+        if (this.state.SessionId == submittedSession && this.state.DraftRevision == submittedRevision
+            && (this.prompt.Text ?? string.Empty) == submitted) await this.actions.Send();
     }
 
     private async Task AttachAsync()
@@ -386,6 +393,7 @@ public sealed class ComposerView : UserControl
         internal void Show(ComposerChip chip)
         {
             bool same = string.Equals(chip.Name, this.shown.Name, StringComparison.Ordinal)
+                && string.Equals(chip.Tooltip, this.shown.Tooltip, StringComparison.Ordinal)
                 && ReferenceEquals(chip.Preview, this.shown.Preview);
             this.shown = chip;
             if (!same) this.Child = this.Build(chip);
@@ -402,7 +410,7 @@ public sealed class ComposerView : UserControl
             Button close = Forms.Button("×", "ghost", () => this.composer.actions.RemoveChip?.Invoke(chip.Key) ?? Task.CompletedTask, ButtonSize.ExtraSmall);
             ToolTip.SetTip(close, "Remove");
             content.Children.Add(close);
-            ToolTip.SetTip(this, chip.Name);
+            ToolTip.SetTip(this, chip.Tooltip);
             return content;
         }
     }

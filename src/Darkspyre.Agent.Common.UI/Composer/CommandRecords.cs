@@ -52,7 +52,7 @@ public sealed record OfferAttachment(int Index, string Name);
 /// <summary>The owner actions the command menu calls.</summary>
 /// <param name="Read">Reads every offered namespace.</param>
 /// <param name="Complete">Completes one argument value; namespace, revision, entry, argument, partial value and entered arguments.</param>
-/// <param name="Run">Runs one entry; namespace, revision, entry, entered arguments and draft revision.</param>
+/// <param name="Run">Runs one entry with its session, namespace, revision, arguments, draft revision and trimmed typed line.</param>
 /// <param name="RunBuiltIn">Runs one built-in command by its name.</param>
 /// <param name="Review">Reviews an offered prompt into the draft and reports whether it applied, conflicted or is unavailable.</param>
 /// <param name="SendNow">Sends an offered prompt now.</param>
@@ -62,7 +62,7 @@ public sealed record CommandMenuActions(
     Func<Guid, CancellationToken, Task<IReadOnlyList<CommandNamespace>>> Read,
     Func<Guid, string, string, string, string, string, IReadOnlyDictionary<string, string>, CancellationToken,
         Task<(IReadOnlyList<string> Values, bool HasMore)>> Complete,
-    Func<Guid, string, string, string, IReadOnlyDictionary<string, string>, long,
+    Func<Guid, string, string, string, IReadOnlyDictionary<string, string>, long, string,
         Task<(string? Message, CommandOffer? Offer)>> Run,
     Func<Guid, string, Task<bool>> RunBuiltIn,
     Func<CommandOffer, Task<CommandReviewResult>> Review,

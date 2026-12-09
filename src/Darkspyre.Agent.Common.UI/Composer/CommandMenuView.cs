@@ -146,7 +146,7 @@ public sealed class CommandMenuView : UserControl
         try
         {
             (string? message, CommandOffer? result) = await this.actions.Run(sessionId, namespaceId.Id, namespaceId.Revision ?? string.Empty,
-                resolved.Entry.Id, resolved.Arguments, revision);
+                resolved.Entry.Id, resolved.Arguments, revision, command);
             this.offer = result is null
                 ? message is null ? null : new(sessionId, null, message, revision)
                 : new(result.SessionId, result, message, revision);

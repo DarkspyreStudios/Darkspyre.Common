@@ -31,7 +31,16 @@ public sealed class ModelChipsView : UserControl
         this.model = ModelPicker.Picker(() => this.shownLabel);
         this.model.Classes.Add("model-chip");
         this.tier.Classes.Add("tier-chip");
-        this.model.DropDownOpened += (_, _) => _ = this.actions.OpenList();
+        this.model.DropDownOpened += (_, _) =>
+        {
+            if (this.shown is { } current)
+            {
+                this.syncing = true;
+                try { ModelPicker.Show(this.model, current.Sections, current.SelectedKey); }
+                finally { this.syncing = false; }
+            }
+            _ = this.actions.OpenList();
+        };
         this.model.DropDownClosed += (_, _) => this.actions.CloseList?.Invoke();
         this.model.SelectionChanged += (_, _) =>
         {
