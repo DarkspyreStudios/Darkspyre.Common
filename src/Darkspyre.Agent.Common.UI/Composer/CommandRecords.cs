@@ -48,9 +48,10 @@ public sealed record OfferAttachment(int Index, string Name);
 /// <param name="Complete">Completes one argument value; namespace, revision, entry, argument, partial value and entered arguments.</param>
 /// <param name="Run">Runs one entry; namespace, revision, entry, entered arguments and draft revision.</param>
 /// <param name="RunBuiltIn">Runs one built-in command by its name.</param>
-/// <param name="Review">Reviews an offered prompt into the draft.</param>
+/// <param name="Review">Reviews an offered prompt into the draft and reports whether it applied, conflicted or is unavailable.</param>
 /// <param name="SendNow">Sends an offered prompt now.</param>
 /// <param name="Dismiss">Dismisses an offered prompt.</param>
+/// <param name="Say">Shows one message in the owner's surface.</param>
 public sealed record CommandMenuActions(
     Func<CancellationToken, Task<IReadOnlyList<CommandNamespace>>> Read,
     Func<string, string, string, string, string, IReadOnlyDictionary<string, string>, CancellationToken,
@@ -58,6 +59,25 @@ public sealed record CommandMenuActions(
     Func<string, string, string, IReadOnlyDictionary<string, string>, long,
         Task<(string? Message, CommandOffer? Offer)>> Run,
     Func<string, Task<bool>> RunBuiltIn,
-    Func<CommandOffer, Task> Review,
+    Func<CommandOffer, Task<CommandReviewResult>> Review,
     Func<CommandOffer, Task> SendNow,
-    Func<CommandOffer, Task> Dismiss);
+    Func<CommandOffer, Task> Dismiss,
+    Action<string> Say);
+
+/// <summary>What Review did: Applied, or Conflict with the draft's current revision, or Unavailable.</summary>
+/// <param name="Status">What Review did.</param>
+/// <param name="DraftRevision">The draft's current revision when Review finished.</param>
+public sealed record CommandReviewResult(CommandReviewStatus Status, long DraftRevision);
+
+/// <summary>The outcomes of reviewing an offered prompt into the draft.</summary>
+public enum CommandReviewStatus
+{
+    /// <summary>The draft took the offered prompt.</summary>
+    Applied,
+
+    /// <summary>The draft changed while the prompt was prepared.</summary>
+    Conflict,
+
+    /// <summary>The draft cannot be changed right now.</summary>
+    Unavailable,
+}
