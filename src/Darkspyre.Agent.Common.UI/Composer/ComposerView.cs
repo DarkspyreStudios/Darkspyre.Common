@@ -29,7 +29,9 @@ public sealed class ComposerView : UserControl
     private static readonly PermissionLevel[] Levels = [PermissionLevel.ReadOnly, PermissionLevel.Workspace, PermissionLevel.Full];
 
     private readonly ComposerActions actions;
-    private readonly AttachmentPreviewImages? images;
+    private readonly Func<AttachmentPreviewImages>? imageFactory;
+    private AttachmentPreviewImages? images;
+    private readonly HashSet<Guid> sending = [];
     private readonly CommandMenuView? menu;
     private readonly TextBox prompt = new()
     {
@@ -58,14 +60,15 @@ public sealed class ComposerView : UserControl
     /// <summary>Creates the composer over its owner's actions and the images its chip previews lease from.</summary>
     /// <param name="actions">The owner's composer actions.</param>
     /// <param name="menuActions">The owner's command menu actions, or null when this composer shows no command menu.</param>
-    /// <param name="images">The owner's decoded attachment images, or null when chips show no image.</param>
+    /// <param name="images">Creates attachment images for each window attachment, or null when chips show no image.</param>
     /// <param name="modelChips">The owner's model controls, or null when none are shown.</param>
-    public ComposerView(ComposerActions actions, CommandMenuActions? menuActions = null, AttachmentPreviewImages? images = null, Control? modelChips = null)
+    public ComposerView(ComposerActions actions, CommandMenuActions? menuActions = null, Func<AttachmentPreviewImages>? images = null, Control? modelChips = null)
     {
         this.actions = actions;
-        this.images = images;
+        this.imageFactory = images;
         this.menu = menuActions is null ? null : new CommandMenuView(menuActions, this.SetDraft);
         this.chips = this.NewChips();
+        ConversationText.In(this.prompt);
         this.prompt.Classes.Add("composer-prompt");
         this.prompt.TextChanged += (_, _) =>
         {
@@ -141,6 +144,29 @@ public sealed class ComposerView : UserControl
         this.Content = this.box;
     }
 
+    /// <summary>The prompt input, for the owner to restore focus when appropriate.</summary>
+    public IInputElement Input => this.prompt;
+
+    /// <inheritdoc />
+    protected override void OnAttachedToVisualTree(Avalonia.VisualTreeAttachmentEventArgs e)
+    {
+        base.OnAttachedToVisualTree(e);
+        this.images = this.imageFactory?.Invoke();
+        this.attachments.Children.Clear();
+        this.chips = this.NewChips();
+        this.chips.Apply(this.attachments.Children, this.state.Chips);
+    }
+
+    /// <inheritdoc />
+    protected override void OnDetachedFromVisualTree(Avalonia.VisualTreeAttachmentEventArgs e)
+    {
+        base.OnDetachedFromVisualTree(e);
+        this.attachments.Children.Clear();
+        this.chips = this.NewChips();
+        this.images?.Dispose();
+        this.images = null;
+    }
+
     /// <summary>Shows the owner's current composer state.</summary>
     /// <param name="shown">The state to draw.</param>
     public void Show(ComposerState shown)
@@ -186,6 +212,7 @@ public sealed class ComposerView : UserControl
                 && this.state.Suggestion is { } offered:
                 args.Handled = true;
                 this.SetDraft(offered);
+                this.prompt.CaretIndex = offered.Length;
                 return;
             case Key.PageUp or Key.PageDown:
                 args.Handled = true;
@@ -223,23 +250,27 @@ public sealed class ComposerView : UserControl
 
     private async Task SendAsync()
     {
-        if (!this.state.CanSend) return;
-        Guid? submittedSession = this.state.SessionId;
+        if (!this.state.CanSend || this.state.SessionId is not { } submittedSession) return;
         long submittedRevision = this.state.DraftRevision;
         string submitted = this.prompt.Text ?? string.Empty;
         if (submitted.Trim().Length == 0 && this.state.Chips.Count == 0) return;
-        if (this.menu is not null && submitted.Trim().StartsWith('/'))
+        if (!this.sending.Add(submittedSession)) return;
+        try
         {
-            (bool handled, bool clear) = await this.menu.RunAsync(submitted);
-            if (handled)
+            if (this.menu is not null && submitted.Trim().StartsWith('/'))
             {
-                if (clear && this.state.SessionId == submittedSession && this.state.DraftRevision == submittedRevision
-                    && (this.prompt.Text ?? string.Empty) == submitted) this.SetDraft(string.Empty);
-                return;
+                (bool handled, bool clear) = await this.menu.RunAsync(submitted);
+                if (handled)
+                {
+                    if (clear && this.state.SessionId == submittedSession && this.state.DraftRevision == submittedRevision
+                        && (this.prompt.Text ?? string.Empty) == submitted) this.SetDraft(string.Empty);
+                    return;
+                }
             }
+            if (this.state.SessionId == submittedSession && this.state.DraftRevision == submittedRevision
+                && (this.prompt.Text ?? string.Empty) == submitted) await this.actions.Send();
         }
-        if (this.state.SessionId == submittedSession && this.state.DraftRevision == submittedRevision
-            && (this.prompt.Text ?? string.Empty) == submitted) await this.actions.Send();
+        finally { this.sending.Remove(submittedSession); }
     }
 
     private async Task AttachAsync()
