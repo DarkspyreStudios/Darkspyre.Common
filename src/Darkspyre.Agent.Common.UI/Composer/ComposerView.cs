@@ -219,14 +219,19 @@ public sealed class ComposerView : UserControl
     private async Task SendAsync()
     {
         if (!this.state.CanSend) return;
+        Guid? submittedSession = this.state.SessionId;
         string submitted = this.prompt.Text ?? string.Empty;
         if (submitted.Trim().Length == 0 && this.state.Chips.Count == 0) return;
-        if (this.menu is not null && await this.menu.RunAsync(submitted))
+        if (this.menu is not null)
         {
-            if ((this.prompt.Text ?? string.Empty) == submitted) this.SetDraft(string.Empty);
-            return;
+            (bool handled, bool clear) = await this.menu.RunAsync(submitted);
+            if (handled)
+            {
+                if (clear && this.state.SessionId == submittedSession && (this.prompt.Text ?? string.Empty) == submitted) this.SetDraft(string.Empty);
+                return;
+            }
         }
-        await this.actions.Send();
+        if (this.state.SessionId == submittedSession) await this.actions.Send();
     }
 
     private async Task AttachAsync()

@@ -28,6 +28,7 @@ public sealed record CommandEntry(string Id, ShownList<string> Words, string? De
 public sealed record CommandArgument(string Name, string? Description, bool Required);
 
 /// <summary>A prompt a command prepared, offered for review or an immediate send.</summary>
+/// <param name="SessionId">The session for which the command prepared the prompt.</param>
 /// <param name="Key">The offered prompt's identity while it is shown.</param>
 /// <param name="Text">The prepared prompt's text.</param>
 /// <param name="Attachments">The prepared prompt's attachments, in their held order.</param>
@@ -35,7 +36,7 @@ public sealed record CommandArgument(string Name, string? Description, bool Requ
 /// <param name="Diagnostics">The prepared prompt's diagnostics, in the order to show them.</param>
 /// <param name="BlocksSend">True when an immediate send is not allowed.</param>
 /// <param name="DraftRevision">The draft revision captured when the command ran.</param>
-public sealed record CommandOffer(string Key, string Text, ShownList<OfferAttachment> Attachments, string? Source,
+public sealed record CommandOffer(Guid SessionId, string Key, string Text, ShownList<OfferAttachment> Attachments, string? Source,
     ShownList<string> Diagnostics, bool BlocksSend, long DraftRevision);
 
 /// <summary>One attachment of a prepared prompt, identified by its position in the held prompt.</summary>
@@ -53,12 +54,12 @@ public sealed record OfferAttachment(int Index, string Name);
 /// <param name="Dismiss">Dismisses an offered prompt.</param>
 /// <param name="Say">Shows one message in the owner's surface.</param>
 public sealed record CommandMenuActions(
-    Func<CancellationToken, Task<IReadOnlyList<CommandNamespace>>> Read,
-    Func<string, string, string, string, string, IReadOnlyDictionary<string, string>, CancellationToken,
+    Func<Guid, CancellationToken, Task<IReadOnlyList<CommandNamespace>>> Read,
+    Func<Guid, string, string, string, string, string, IReadOnlyDictionary<string, string>, CancellationToken,
         Task<(IReadOnlyList<string> Values, bool HasMore)>> Complete,
-    Func<string, string, string, IReadOnlyDictionary<string, string>, long,
+    Func<Guid, string, string, string, IReadOnlyDictionary<string, string>, long,
         Task<(string? Message, CommandOffer? Offer)>> Run,
-    Func<string, Task<bool>> RunBuiltIn,
+    Func<Guid, string, Task<bool>> RunBuiltIn,
     Func<CommandOffer, Task<CommandReviewResult>> Review,
     Func<CommandOffer, Task> SendNow,
     Func<CommandOffer, Task> Dismiss,
