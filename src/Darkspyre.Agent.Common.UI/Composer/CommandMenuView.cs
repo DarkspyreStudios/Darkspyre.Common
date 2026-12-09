@@ -415,8 +415,8 @@ public sealed class CommandMenuView : UserControl
 
     private async Task DismissOffered()
     {
-        if (this.offer is not { Offer: { } offer }) return;
-        await this.actions.Dismiss(offer);
+        if (this.offer is not { } current) return;
+        if (current.Offer is { } offer) await this.actions.Dismiss(offer);
         this.offer = null;
         this.Render();
     }

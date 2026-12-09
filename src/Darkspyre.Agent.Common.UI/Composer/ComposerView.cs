@@ -103,6 +103,7 @@ public sealed class ComposerView : UserControl
         ToolTip.SetTip(this.branch, "The branch this session's folder is on");
         this.go = Forms.Button("Send", "primary", this.SendOrStopAsync);
         this.go.Classes.Add("go");
+        this.ShowGo(false);
         WrapPanel bar = new() { ItemSpacing = 7, LineSpacing = 4, VerticalAlignment = VerticalAlignment.Center };
         bar.Classes.Add("composer-bar");
         bar.Children.Add(new PickerChip(this.permission));
@@ -187,7 +188,7 @@ public sealed class ComposerView : UserControl
                 return;
             case Key.Enter when (args.KeyModifiers & KeyModifiers.Shift) == 0:
                 args.Handled = true;
-                _ = this.SendOrStopAsync();
+                _ = this.SendAsync();
                 return;
         }
     }
@@ -212,6 +213,11 @@ public sealed class ComposerView : UserControl
             await this.actions.Stop();
             return;
         }
+        await this.SendAsync();
+    }
+
+    private async Task SendAsync()
+    {
         if (!this.state.CanSend) return;
         string submitted = this.prompt.Text ?? string.Empty;
         if (submitted.Trim().Length == 0 && this.state.Chips.Count == 0) return;
