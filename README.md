@@ -302,7 +302,7 @@ Each folder is its own namespace, `Darkspyre.Agent.Common.UI.<folder>`:
 
 | Namespace | Holds |
 | --- | --- |
-| `.Controls` | `Forms` and `ButtonSize`, `Sizes`, `Badge`, `Spinner`, `LoopingAnimation`, `IconPicker`, `ColorPicker`, `StatusLight` and `StatusLightState`, `QuotaRing`, `TextCopy` and `CopyRequestedEventArgs`, `CopyFeedback`, `TextSelection`, `TextSelectionMode`, `TextSelectionScope`, `SelectionMenu`, `EditCommand`, `IEditCommandTarget`, `ITextEditTarget`, `EditRouting`, `RowCopy`, `Watching<TShown>` and `UiChangeSubscription`, `Remount`, `KeyedViews`, `KeyedChildren`, `UiRefresh`, `ShownList`, `PanelTabs`, `PanelTab` and `PanelTabsOverflow`, `PanelParts`, `ZoomScale` and `ZoomHost` |
+| `.Controls` | `Forms` and `ButtonSize`, `Sizes`, `Badge`, `Spinner`, `LoopingAnimation`, `IconPicker`, `ColorPicker`, `StatusLight` and `StatusLightState`, `QuotaRing`, `PickerChip`, `TextCopy` and `CopyRequestedEventArgs`, `CopyFeedback`, `TextSelection`, `TextSelectionMode`, `TextSelectionScope`, `SelectionMenu`, `EditCommand`, `IEditCommandTarget`, `ITextEditTarget`, `EditRouting`, `RowCopy`, `Watching<TShown>` and `UiChangeSubscription`, `Remount`, `KeyedViews`, `KeyedChildren`, `UiRefresh`, `ShownList`, `PanelTabs`, `PanelTab` and `PanelTabsOverflow`, `PanelParts`, `ZoomScale` and `ZoomHost` |
 | `.Icons` | `Icon`, `IconSource`, `AppIcons` (including `Refresh` and `Search` for a panel bar's icon buttons, and the Lucide `Goal` (`target`), `Trash` (`trash-2`), `Pause` (`circle-pause`) and `Resume` (`circle-play`) in `ViewBox` `0 0 24 24`), `ProjectIcons`, `PluginPanelIcons`, `AttachmentPreviewIcons` (built from `AttachmentIconPaths` in `Darkspyre.Common.Markdown`) |
 | `.Dialogs` | `ModalLayer`, `FocusReturn`, `Sheet`, `ConfirmDialog`, `PaletteSheet`, `DialogPresenter` with `SheetRequest`, `ISheet` and `ConfirmationRequest`, `DialogSize` and `DialogSizes` |
 | `.Errors` | `UiRegion`, `UiFailure`, `FailureView` |
@@ -313,8 +313,12 @@ Each folder is its own namespace, `Darkspyre.Agent.Common.UI.<folder>`:
 | `.Pdf` | `PdfViewer`, `PdfZoom` |
 | `.Terminal` | `TerminalView`, `TerminalKeys` |
 | `.Transcript` | `TranscriptPane`, transcript rows and scrolling, tool cards, preview leases, neutral presentation records and owner callbacks |
+| `.Composer` | `ComposerCommandLine`, the command namespace, entry, argument and prepared-offer records, `CommandMenuActions`, `ModelPicker`, the model section, row and choice records, `ModelChipsState` and `ModelChipsActions`, and `ModelChipsView` |
+| `.Status` | `StatusBarState`, `StatusCount`, `AllowanceState`, `StatusBarActions` and `StatusBarView` |
 
 `TranscriptPane` draws local and remote transcripts from neutral records. Its owner supplies Markdown bindings, authorized preview reads, file actions and queue operations. A queue hold arriving after its row is removed or pane is released is cancelled through the captured owner. `AttachmentPreviewImages` shares one lazy decoded image per leased key and releases it when no shown row holds it. `FollowLatest` lives in `.Controls` and keeps a scroll viewer at the newest content until the person scrolls away.
+
+`ComposerCommandLine` reads a `/namespace` draft with the command menu's neutral entries and keeps the text-argument rule: an entry with a text argument takes the rest of the line under that argument's name. `ModelChipsView` and `StatusBarView` are owner-fed presentation controls. Their records carry the values a surface shows; their action records carry only the owner's callbacks, never an SDK or host type. `PickerChip` centres a bounded or filtering picker in one chip shape while the picker keeps its own behaviour.
 
 `TranscriptMessage.Created` carries the owner's recorded time; null produces no header. The transcript puts a centred,
 muted `transcript-time` header before the first drawn timed message, a local-day change or a gap of at least 15 minutes.
