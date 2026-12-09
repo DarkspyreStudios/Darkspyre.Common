@@ -43,5 +43,6 @@ public sealed record ModelChipsState(ShownList<ModelSectionRow> Sections, string
 /// <param name="SetTier">Sets the service tier, or null for the account's own tier.</param>
 /// <param name="Release">Releases this caller's reservation, or null when the action is unavailable.</param>
 /// <param name="OpenList">Requests a fresh model listing when the list opens.</param>
+/// <param name="CloseList">Stops the owner's listing when the list closes, or null when none is running.</param>
 public sealed record ModelChipsActions(Func<string, Task> ChooseModel, Func<string?, Task> SetLevel,
-    Func<string?, Task> SetTier, Func<Task>? Release, Func<Task> OpenList);
+    Func<string?, Task> SetTier, Func<Task>? Release, Func<Task> OpenList, Action? CloseList);

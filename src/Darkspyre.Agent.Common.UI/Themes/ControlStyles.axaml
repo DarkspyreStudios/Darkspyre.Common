@@ -1278,7 +1278,7 @@
     <Setter Property="Foreground" Value="{DynamicResource muted.brush}" />
   </Style>
 
-  <!-- Model list lines, drawn by ModelOption.View in both model pickers: one text size, headers set apart by weight and colour. -->
+  <!-- Model list lines, drawn by ModelPickerItem.View in both model pickers: one text size, headers set apart by weight and colour. -->
   <Style Selector="TextBlock.model-section-header">
     <Setter Property="Foreground" Value="{DynamicResource faint.brush}" />
     <Setter Property="FontFamily" Value="{DynamicResource font-control}" />

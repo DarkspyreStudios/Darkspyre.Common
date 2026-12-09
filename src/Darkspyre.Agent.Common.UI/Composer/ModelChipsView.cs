@@ -32,6 +32,7 @@ public sealed class ModelChipsView : UserControl
         this.model.Classes.Add("model-chip");
         this.tier.Classes.Add("tier-chip");
         this.model.DropDownOpened += (_, _) => _ = this.actions.OpenList();
+        this.model.DropDownClosed += (_, _) => this.actions.CloseList?.Invoke();
         this.model.SelectionChanged += (_, _) =>
         {
             if (!this.syncing && ModelPicker.Selected(this.model) is { } chosen) _ = this.actions.ChooseModel(chosen.Key);
@@ -119,7 +120,9 @@ public sealed class ModelChipsView : UserControl
     private async void ReleaseAsync(object? sender, EventArgs e)
     {
         if (this.actions.Release is not { } release) return;
+        this.release.IsEnabled = false;
         try { await release(); }
         catch (Exception error) when (error is not OperationCanceledException) { UiRegion.Report(this.release, error); }
+        finally { this.release.IsEnabled = true; }
     }
 }
