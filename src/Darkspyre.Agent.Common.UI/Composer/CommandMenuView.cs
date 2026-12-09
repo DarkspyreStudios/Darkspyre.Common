@@ -228,8 +228,8 @@ public sealed class CommandMenuView : UserControl
         block.Children.Add(Forms.Text(prompt.Text.Length <= 1200 ? prompt.Text : prompt.Text[..1200] + "…", "prepared-preview"));
         if (prompt.Attachments.Count > 0)
             block.Children.Add(Forms.Text(prompt.Attachments.Count == 1 ? "1 attachment" : $"{prompt.Attachments.Count} attachments", "note"));
-        foreach (string diagnostic in prompt.Diagnostics)
-            block.Children.Add(Forms.Text(diagnostic, "attach-error"));
+        foreach (OfferDiagnostic diagnostic in prompt.Diagnostics)
+            block.Children.Add(Forms.Text(diagnostic.Message, diagnostic.Blocking ? "attach-error" : "note"));
         if (current.Conflict)
         {
             block.Children.Add(Forms.Text("The draft changed while the prompt was prepared. Replacing it discards what is there now.", "attach-error"));

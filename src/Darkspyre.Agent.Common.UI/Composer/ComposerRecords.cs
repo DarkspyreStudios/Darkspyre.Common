@@ -33,10 +33,11 @@ public enum PermissionLevel
 /// <param name="Chips">The draft's attachments, then the prepared prompt's.</param>
 /// <param name="WorkspaceNote">Why the session's workspace is not ready, or null.</param>
 /// <param name="AttachError">Why the last attachment could not be read, or null.</param>
+/// <param name="CommandHelp">The command's message, or null.</param>
 /// <param name="Suggestion">The reply the empty box offers, or null.</param>
 public sealed record ComposerState(Guid? SessionId, string Draft, long DraftRevision, PermissionLevel? Level,
     bool Accepting, bool Editable, bool ProviderConfigured, string? Branch, bool Busy, bool CanSend,
-    ShownList<ComposerChip> Chips, string? WorkspaceNote, string? AttachError, string? Suggestion);
+    ShownList<ComposerChip> Chips, string? WorkspaceNote, string? AttachError, string? CommandHelp, string? Suggestion);
 
 /// <summary>One attachment chip: a draft attachment, or a prepared prompt's attachment.</summary>
 /// <param name="Key">The chip's identity: the draft attachment's id, or the prepared attachment's position.</param>

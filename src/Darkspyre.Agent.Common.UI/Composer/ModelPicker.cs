@@ -56,17 +56,21 @@ public static class ModelPicker
         return box;
     }
 
-    /// <summary>The picker's lines in display order: every section header, then each of its model rows.</summary>
-    internal static IReadOnlyList<ModelPickerItem> Items(ModelChipsState state)
+    /// <summary>Shows the sections and selects the model with the supplied key.</summary>
+    /// <param name="box">The model picker to update.</param>
+    /// <param name="sections">The sections and their model rows in display order.</param>
+    /// <param name="selectedKey">The selected model's key, or null.</param>
+    public static void Show(AutoCompleteBox box, ShownList<ModelSectionRow> sections, string? selectedKey)
     {
-        ArgumentNullException.ThrowIfNull(state);
+        ArgumentNullException.ThrowIfNull(box);
         List<ModelPickerItem> items = [];
-        foreach (ModelSectionRow section in state.Sections)
+        foreach (ModelSectionRow section in sections)
         {
             items.Add(new ModelPickerItem(section, null));
             foreach (ModelRow model in section.Models) items.Add(new ModelPickerItem(section, model));
         }
-        return items;
+        box.ItemsSource = items;
+        box.SelectedItem = items.FirstOrDefault(item => item.Model is { Key: not null } && item.Model.Key == selectedKey);
     }
 
     /// <summary>The selected model row, or null when the selection is absent or a section header.</summary>

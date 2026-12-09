@@ -13,17 +13,13 @@ public sealed record StatusCount(string Value, string Detail);
 /// <param name="ContextMeter">The context used as a whole percentage, or null when no meter is shown.</param>
 /// <param name="ContextUpdating">True while the context reading updates.</param>
 /// <param name="ContextTooltip">The context meter's tooltip, or null.</param>
-/// <param name="Allowance">The selected account's allowance, or null when there is none to show.</param>
 /// <param name="CanExport">True while the conversation can be exported.</param>
 /// <param name="CanCompact">True while the conversation can be compacted.</param>
+/// <param name="PanelAvailable">True when a plugin provides a bottom panel.</param>
+/// <param name="PanelVisible">True while the bottom panel is visible.</param>
 public sealed record StatusBarState(StatusCount? Messages, StatusCount? ToolCalls, StatusCount? Tokens,
-    string? TokensTooltip, int? ContextMeter, bool ContextUpdating, string? ContextTooltip, AllowanceState? Allowance,
-    bool CanExport, bool CanCompact);
-
-/// <summary>The account allowance gauge's state.</summary>
-/// <param name="Gauge">The fraction of the allowance used, from zero through one, or null when unknown.</param>
-/// <param name="Tooltip">The allowance's tooltip.</param>
-public sealed record AllowanceState(double? Gauge, string Tooltip);
+    string? TokensTooltip, int? ContextMeter, bool ContextUpdating, string? ContextTooltip,
+    bool CanExport, bool CanCompact, bool PanelAvailable, bool PanelVisible);
 
 /// <summary>The owner actions the status bar calls.</summary>
 /// <param name="Export">Exports the conversation, or null when unavailable.</param>

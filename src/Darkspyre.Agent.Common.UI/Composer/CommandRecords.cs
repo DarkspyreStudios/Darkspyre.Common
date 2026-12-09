@@ -37,7 +37,12 @@ public sealed record CommandArgument(string Name, string? Description, bool Requ
 /// <param name="BlocksSend">True when an immediate send is not allowed.</param>
 /// <param name="DraftRevision">The draft revision captured when the command ran.</param>
 public sealed record CommandOffer(Guid SessionId, string Key, string Text, ShownList<OfferAttachment> Attachments, string? Source,
-    ShownList<string> Diagnostics, bool BlocksSend, long DraftRevision);
+    ShownList<OfferDiagnostic> Diagnostics, bool BlocksSend, long DraftRevision);
+
+/// <summary>One diagnostic accompanying a prepared prompt.</summary>
+/// <param name="Message">The diagnostic text.</param>
+/// <param name="Blocking">True when the diagnostic blocks sending.</param>
+public sealed record OfferDiagnostic(string Message, bool Blocking);
 
 /// <summary>One attachment of a prepared prompt, identified by its position in the held prompt.</summary>
 /// <param name="Index">The attachment's position in the held prompt.</param>

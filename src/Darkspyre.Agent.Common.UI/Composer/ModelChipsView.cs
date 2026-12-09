@@ -76,13 +76,8 @@ public sealed class ModelChipsView : UserControl
         bool models = previous?.Sections != state.Sections || previous?.SelectedKey != state.SelectedKey;
         if (models)
         {
-            IReadOnlyList<ModelPickerItem> items = ModelPicker.Items(state);
             this.syncing = true;
-            try
-            {
-                this.model.ItemsSource = items;
-                this.model.SelectedItem = items.FirstOrDefault(item => item.Model is { Key: not null } && item.Model.Key == state.SelectedKey);
-            }
+            try { ModelPicker.Show(this.model, state.Sections, state.SelectedKey); }
             finally { this.syncing = false; }
         }
         this.shownLabel = state.Sections.SelectMany(section => section.Models).FirstOrDefault(row => row.Key == state.SelectedKey)?.Label ?? string.Empty;
@@ -118,7 +113,7 @@ public sealed class ModelChipsView : UserControl
             try { this.tier.SelectedItem = this.tier.Items.OfType<ComboBoxItem>().FirstOrDefault(item => (string)item.Tag! == value); }
             finally { this.syncing = false; }
         }
-        this.tier.IsEnabled = !state.Locked;
+        this.tier.IsEnabled = !state.Busy;
     }
 
     private async void ReleaseAsync(object? sender, EventArgs e)

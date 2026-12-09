@@ -27,13 +27,14 @@ public sealed record ChoiceRow(string Value, string Label);
 /// <param name="SelectedKey">The selected model row's key, or null.</param>
 /// <param name="Placeholder">The model chip's text while no option is selected.</param>
 /// <param name="Locked">True while the model and thinking level may not change.</param>
+/// <param name="Busy">True while the service tier may not change.</param>
 /// <param name="Levels">The thinking levels the model offers.</param>
 /// <param name="Level">The chosen thinking level's value, or null for the provider default.</param>
 /// <param name="Tiers">The service tiers the model offers.</param>
 /// <param name="Tier">The chosen tier's value.</param>
 /// <param name="Held">True when this caller holds the selected model's reservation, false when it does not, or null when unknown.</param>
 public sealed record ModelChipsState(ShownList<ModelSectionRow> Sections, string? SelectedKey, string Placeholder,
-    bool Locked, ShownList<ChoiceRow> Levels, string? Level, ShownList<ChoiceRow> Tiers, string? Tier, bool? Held);
+    bool Locked, bool Busy, ShownList<ChoiceRow> Levels, string? Level, ShownList<ChoiceRow> Tiers, string? Tier, bool? Held);
 
 /// <summary>The owner actions the model chips call.</summary>
 /// <param name="ChooseModel">Chooses the model row with this key.</param>

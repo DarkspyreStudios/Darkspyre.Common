@@ -16,8 +16,6 @@ public sealed class StatusBarView : UserControl
     private readonly CountView messages = Count(AppIcons.Envelope);
     private readonly CountView tools = Count(AppIcons.Hammer);
     private readonly CountView tokens = Count(AppIcons.Coin);
-    private readonly Button quota = new();
-    private readonly QuotaRing ring = new();
     private readonly ProgressBar meter = new() { Minimum = 0, Maximum = 100, Width = 90, Height = 6, VerticalAlignment = VerticalAlignment.Center };
     private readonly Border context;
     private readonly Button export;
@@ -28,17 +26,11 @@ public sealed class StatusBarView : UserControl
 
     /// <summary>Creates the bar over the owner's actions.</summary>
     /// <param name="actions">The actions the controls call.</param>
-    public StatusBarView(StatusBarActions actions)
+    /// <param name="allowance">The owner's allowance control, or null when none is shown.</param>
+    public StatusBarView(StatusBarActions actions, Control? allowance = null)
     {
         this.actions = actions ?? throw new ArgumentNullException(nameof(actions));
         this.tokens.View.Classes.Add("statusbar-tokens");
-        this.quota.Content = this.ring;
-        this.quota.Classes.Add("ghost");
-        this.quota.Classes.Add("xs");
-        this.quota.Classes.Add("account-quota");
-        this.quota.IsEnabled = false;
-        this.quota.IsVisible = false;
-        Avalonia.Automation.AutomationProperties.SetName(this.quota, "Account quota");
         this.export = Icon(AppIcons.Share, "Export conversation", "Save this conversation as markdown", this.actions.Export);
         this.compact = Icon(AppIcons.Compact, "Compact conversation", "Summarise the conversation to free context", this.actions.Compact);
         this.panel = Icon(AppIcons.BottomPanel, "Bottom panel", "Show or hide the bottom panel", this.actions.TogglePanel);
@@ -49,7 +41,7 @@ public sealed class StatusBarView : UserControl
         stats.Children.Add(this.messages.View);
         stats.Children.Add(this.tools.View);
         stats.Children.Add(this.tokens.View);
-        stats.Children.Add(this.quota);
+        if (allowance is not null) stats.Children.Add(allowance);
         this.context = new Border { Child = this.meter, VerticalAlignment = VerticalAlignment.Center };
         this.context.Classes.Add("statusbar-meter");
         stats.Children.Add(this.context);
@@ -81,13 +73,6 @@ public sealed class StatusBarView : UserControl
         StatusBarView.ShowCount(this.tools, state.ToolCalls);
         StatusBarView.ShowCount(this.tokens, state.Tokens);
         ToolTip.SetTip(this.tokens.View, state.TokensTooltip ?? state.Tokens?.Detail ?? string.Empty);
-        this.quota.IsVisible = state.Allowance is not null;
-        this.quota.IsEnabled = state.Allowance is not null;
-        if (state.Allowance is { } allowance)
-        {
-            this.ring.Show(allowance.Gauge, false, false);
-            ToolTip.SetTip(this.quota, allowance.Tooltip);
-        }
         this.context.IsVisible = state.ContextMeter is not null;
         this.meter.Value = state.ContextMeter ?? 0;
         this.meter.Classes.Set("updating", state.ContextUpdating);
@@ -95,7 +80,9 @@ public sealed class StatusBarView : UserControl
         this.export.IsEnabled = state.CanExport && this.actions.Export is not null;
         this.compact.IsEnabled = state.CanCompact && this.actions.Compact is not null;
         this.panel.IsVisible = this.actions.TogglePanel is not null;
-        this.panel.IsEnabled = this.actions.TogglePanel is not null;
+        this.panel.IsEnabled = this.actions.TogglePanel is not null && state.PanelAvailable;
+        this.panel.Classes.Set("pressed", state.PanelVisible);
+        ToolTip.SetTip(this.panel, state.PanelAvailable ? "Show or hide the bottom panel" : "No plugin provides a bottom panel");
         this.indexing.IsVisible = this.actions.ShowsIndexingSlot;
     }
 

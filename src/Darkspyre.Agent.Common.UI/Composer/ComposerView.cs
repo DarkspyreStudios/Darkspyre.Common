@@ -39,6 +39,7 @@ public sealed class ComposerView : UserControl
     private readonly StackPanel notes = new() { Spacing = 6 };
     private readonly TextBlock workspaceNote = Forms.Text(string.Empty, "workspace-note");
     private readonly TextBlock attachError = Forms.Text(string.Empty, "attach-error");
+    private readonly TextBlock commandHelp = Forms.Text(string.Empty, "attach-error");
     private readonly TextBlock providerNote = Forms.Text(ProviderPolicyText, "note", "provider-policy");
     private readonly ComboBox permission = new();
     private readonly Button attach;
@@ -50,7 +51,7 @@ public sealed class ComposerView : UserControl
     private readonly Icon stop = new() { Source = AppIcons.Stop, Width = 16, Height = 16 };
     private readonly Border box = new();
     private KeyedViews<string, ComposerChip, AttachmentChip> chips;
-    private ComposerState state = new(null, string.Empty, 0, null, false, false, false, null, false, false, ShownList<ComposerChip>.Empty, null, null, null);
+    private ComposerState state = new(null, string.Empty, 0, null, false, false, false, null, false, false, ShownList<ComposerChip>.Empty, null, null, null, null);
     private bool syncing;
     private bool stops;
 
@@ -58,7 +59,8 @@ public sealed class ComposerView : UserControl
     /// <param name="actions">The owner's composer actions.</param>
     /// <param name="menuActions">The owner's command menu actions, or null when this composer shows no command menu.</param>
     /// <param name="images">The owner's decoded attachment images, or null when chips show no image.</param>
-    public ComposerView(ComposerActions actions, CommandMenuActions? menuActions = null, AttachmentPreviewImages? images = null)
+    /// <param name="modelChips">The owner's model controls, or null when none are shown.</param>
+    public ComposerView(ComposerActions actions, CommandMenuActions? menuActions = null, AttachmentPreviewImages? images = null, Control? modelChips = null)
     {
         this.actions = actions;
         this.images = images;
@@ -78,6 +80,7 @@ public sealed class ComposerView : UserControl
         this.attachments.Classes.Add("attachments");
         this.notes.Children.Add(this.workspaceNote);
         this.notes.Children.Add(this.attachError);
+        this.notes.Children.Add(this.commandHelp);
         this.notes.Children.Add(this.providerNote);
         this.permission.Classes.Add("permission-mode");
         this.permission.ItemsSource = Levels;
@@ -111,6 +114,7 @@ public sealed class ComposerView : UserControl
         bar.Children.Add(this.access);
         bar.Children.Add(this.branch);
         StackPanel trailing = new() { Orientation = Orientation.Horizontal, Spacing = 7, VerticalAlignment = VerticalAlignment.Center };
+        if (modelChips is not null) trailing.Children.Add(modelChips);
         trailing.Children.Add(this.go);
         DockPanel controls = new();
         DockPanel.SetDock(trailing, Dock.Right);
@@ -168,6 +172,7 @@ public sealed class ComposerView : UserControl
         this.attachments.IsVisible = shown.Chips.Count > 0;
         Note(this.workspaceNote, shown.WorkspaceNote);
         Note(this.attachError, shown.AttachError);
+        Note(this.commandHelp, shown.CommandHelp);
         this.providerNote.IsVisible = shown.ProviderConfigured;
         this.notes.IsVisible = this.notes.Children.Any(note => note.IsVisible);
         this.menu?.Show(shown);
