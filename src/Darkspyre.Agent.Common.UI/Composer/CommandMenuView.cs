@@ -25,6 +25,7 @@ public sealed class CommandMenuView : UserControl
     private long draftRevision;
     private IReadOnlyList<CommandNamespace>? namespaces;
     private readonly Dictionary<(Guid Session, string Namespace), IReadOnlyList<CommandNamespace>> catalogs = [];
+    private readonly HashSet<(Guid Session, string Namespace)> failedCatalogs = [];
     private (Guid Session, string Namespace)? catalogKey;
     private CancellationTokenSource? reading;
     private Task? load;
@@ -76,7 +77,10 @@ public sealed class CommandMenuView : UserControl
             this.catalogKey = key;
             if (key is { } entered && nextNamespace is not null && beforeSession == state.SessionId
                 && !string.Equals(beforeNamespace, nextNamespace, StringComparison.OrdinalIgnoreCase))
+            {
                 this.catalogs.Remove(entered);
+                this.failedCatalogs.Remove(entered);
+            }
             this.namespaces = key is { } selected ? this.catalogs.GetValueOrDefault(selected) : null;
         }
         if (beforeSession != state.SessionId || before != state.Draft) this.RequestCompletion();
@@ -91,8 +95,12 @@ public sealed class CommandMenuView : UserControl
     /// <param name="submitted">The draft the person submitted.</param>
     internal async Task<(bool Handled, bool Clear)> RunAsync(string submitted)
     {
+        string command = submitted.Trim();
+        if (!command.StartsWith('/')) return (false, false);
         if (this.session is not { } sessionId) return (false, false);
         long revision = this.draftRevision;
+        bool Current() => this.session == sessionId && this.draftRevision == revision && this.draft == submitted;
+        void Say(string message) { if (Current()) this.actions.Say(message); }
         (Guid Session, string Namespace)? key = this.catalogKey;
         await this.LoadNamespacesAsync();
         IReadOnlyList<CommandNamespace>? captured = key is { } selected ? this.catalogs.GetValueOrDefault(selected) : null;
@@ -101,31 +109,34 @@ public sealed class CommandMenuView : UserControl
             try { captured = await this.actions.Read(sessionId, CancellationToken.None); }
             catch (Exception error) when (error is not OperationCanceledException)
             {
-                this.actions.Say(error.Message);
+                Say(error.Message);
                 return (true, false);
             }
         }
-        string command = submitted.Trim();
         CommandEntry? builtIn = captured.Where(item => item.BuiltIn).SelectMany(item => item.Entries)
             .FirstOrDefault(entry => string.Equals("/" + entry.Id, command, StringComparison.OrdinalIgnoreCase));
         if (builtIn is not null)
             return (true, await this.actions.RunBuiltIn(sessionId, builtIn.Id));
         if (ComposerCommandLine.Parse(command + " ") is not { } line || captured.FirstOrDefault(item => !item.BuiltIn
             && string.Equals(item.Id, line.Namespace, StringComparison.OrdinalIgnoreCase)) is not { } namespaceId)
-            return (false, false);
+        {
+            if (command.Any(char.IsWhiteSpace)) return (false, false);
+            Say($"{command} is not a command. Type / to see what is.");
+            return (true, false);
+        }
         if (namespaceId.Revision is null)
         {
-            this.actions.Say(namespaceId.Error ?? $"/{line.Namespace} is unavailable.");
+            Say(namespaceId.Error ?? $"/{line.Namespace} is unavailable.");
             return (true, false);
         }
         if (line.Resolve(namespaceId) is not { } resolved)
         {
             if (line.Words.Count == 0)
             {
-                this.actions.Say($"Type a /{line.Namespace} command, or pick one below.");
-                if (this.session == sessionId) this.setDraft($"/{line.Namespace} ");
+                Say($"Type a /{line.Namespace} command, or pick one below.");
+                if (Current()) this.setDraft($"/{line.Namespace} ");
             }
-            else this.actions.Say($"/{line.Namespace} {string.Join(' ', line.Words)} is not a command. Pick one below.");
+            else Say($"/{line.Namespace} {string.Join(' ', line.Words)} is not a command. Pick one below.");
             return (true, false);
         }
         try
@@ -141,7 +152,7 @@ public sealed class CommandMenuView : UserControl
         {
             if (key is { } failed) this.catalogs.Remove(failed);
             if (this.catalogKey == key) this.namespaces = null;
-            this.actions.Say(error.Message);
+            Say(error.Message);
             return (true, false);
         }
         finally { this.Render(); }
@@ -167,7 +178,7 @@ public sealed class CommandMenuView : UserControl
 
     private async Task LoadNamespacesAsync()
     {
-        if (this.namespaces is not null || this.catalogKey is null) return;
+        if (this.namespaces is not null || this.catalogKey is not { } key || this.failedCatalogs.Contains(key)) return;
         Task pending = this.load ??= this.ReadNamespacesAsync(this.catalogKey.Value);
         await pending;
         if (ReferenceEquals(this.load, pending)) this.load = null;
@@ -176,6 +187,8 @@ public sealed class CommandMenuView : UserControl
     private async Task ReadNamespacesAsync((Guid Session, string Namespace) key)
     {
         CancellationTokenSource cancel = this.reading = new();
+        long revision = this.draftRevision;
+        string draft = this.draft;
         try
         {
             IReadOnlyList<CommandNamespace> read = await this.actions.Read(key.Session, cancel.Token);
@@ -189,7 +202,11 @@ public sealed class CommandMenuView : UserControl
         catch (ObjectDisposedException) { }
         catch (Exception error) when (error is not OperationCanceledException)
         {
-            if (this.reading == cancel) this.actions.Say(error.Message);
+            if (this.reading == cancel && this.catalogKey == key)
+            {
+                this.failedCatalogs.Add(key);
+                if (this.session == key.Session && this.draftRevision == revision && this.draft == draft) this.actions.Say(error.Message);
+            }
         }
         finally
         {

@@ -225,18 +225,21 @@ public sealed class ComposerView : UserControl
     {
         if (!this.state.CanSend) return;
         Guid? submittedSession = this.state.SessionId;
+        long submittedRevision = this.state.DraftRevision;
         string submitted = this.prompt.Text ?? string.Empty;
         if (submitted.Trim().Length == 0 && this.state.Chips.Count == 0) return;
-        if (this.menu is not null)
+        if (this.menu is not null && submitted.Trim().StartsWith('/'))
         {
             (bool handled, bool clear) = await this.menu.RunAsync(submitted);
             if (handled)
             {
-                if (clear && this.state.SessionId == submittedSession && (this.prompt.Text ?? string.Empty) == submitted) this.SetDraft(string.Empty);
+                if (clear && this.state.SessionId == submittedSession && this.state.DraftRevision == submittedRevision
+                    && (this.prompt.Text ?? string.Empty) == submitted) this.SetDraft(string.Empty);
                 return;
             }
         }
-        if (this.state.SessionId == submittedSession) await this.actions.Send();
+        if (this.state.SessionId == submittedSession && this.state.DraftRevision == submittedRevision
+            && (this.prompt.Text ?? string.Empty) == submitted) await this.actions.Send();
     }
 
     private async Task AttachAsync()
