@@ -269,8 +269,7 @@ public sealed class ComposerView : UserControl
                 (bool handled, bool clear) = await this.menu.RunAsync(submitted);
                 if (handled)
                 {
-                    if (clear && this.state.SessionId == submittedSession && this.state.DraftRevision == submittedRevision
-                        && (this.prompt.Text ?? string.Empty) == submitted) this.SetDraft(string.Empty);
+                    if (clear) await this.actions.ClearCommand(submittedSession, submittedRevision);
                     return;
                 }
             }

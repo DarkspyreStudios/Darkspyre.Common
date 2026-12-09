@@ -126,7 +126,7 @@ public sealed class CommandMenuView : UserControl
         {
             if (command.Any(char.IsWhiteSpace)) return (false, false);
             Say($"{command} is not a command. Type / to see what is.");
-            return (true, false);
+            return (true, true);
         }
         if (namespaceId.Revision is null)
         {

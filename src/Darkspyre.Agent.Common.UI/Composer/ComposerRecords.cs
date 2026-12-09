@@ -58,7 +58,8 @@ public sealed record ComposerChip(string Key, string Name, TranscriptPreview? Pr
 /// <param name="RemoveChip">Removes the chip with this key, or null when the action is unavailable.</param>
 /// <param name="OpenAccess">Opens the session's folder access surface, or null when the action is unavailable.</param>
 /// <param name="Page">Scrolls the shown transcript a page; true for down.</param>
+/// <param name="ClearCommand">Clears the captured session's command draft if its revision still matches.</param>
 public sealed record ComposerActions(Func<string, Task> DraftChanged, Func<Task> Send, Func<Task> Stop,
     Func<PermissionLevel, Task>? SetLevel, Func<Task>? Attach, Func<IReadOnlyList<IStorageItem>, Task>? Drop,
     Func<Visual, Task<ClipboardPaste>>? ReadPaste, Func<ClipboardPaste, Task>? Paste, Func<string, Task>? RemoveChip,
-    Func<Task>? OpenAccess, Action<bool> Page);
+    Func<Task>? OpenAccess, Action<bool> Page, Func<Guid, long, Task> ClearCommand);
