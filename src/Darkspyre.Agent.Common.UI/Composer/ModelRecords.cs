@@ -7,7 +7,8 @@ namespace Darkspyre.Agent.Common.UI.Composer;
 /// <param name="Title">The section's display name.</param>
 /// <param name="Note">Why the section is short of models, or null.</param>
 /// <param name="Models">The section's model rows, in the order to show them.</param>
-public sealed record ModelSectionRow(string Key, string Title, string? Note, ShownList<ModelRow> Models);
+/// <param name="Tooltip">The section title's tooltip, or null.</param>
+public sealed record ModelSectionRow(string Key, string Title, string? Note, ShownList<ModelRow> Models, string? Tooltip);
 
 /// <summary>One model row in a section.</summary>
 /// <param name="Key">The row's identity, which the owner maps to its route.</param>

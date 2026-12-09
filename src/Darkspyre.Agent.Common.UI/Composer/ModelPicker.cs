@@ -90,7 +90,9 @@ internal sealed record ModelPickerItem(ModelSectionRow Section, ModelRow? Model)
         {
             StackPanel header = new() { Spacing = 2 };
             header.Classes.Add("model-section");
-            header.Children.Add(Forms.Text(this.Section.Title, "model-section-header"));
+            TextBlock title = Forms.Text(this.Section.Title, "model-section-header");
+            ToolTip.SetTip(title, this.Section.Tooltip);
+            header.Children.Add(title);
             if (this.Section.Note is { } note) header.Children.Add(Forms.Text(note, "model-section-note"));
             return header;
         }
