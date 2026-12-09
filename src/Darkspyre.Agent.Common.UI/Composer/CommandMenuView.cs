@@ -106,7 +106,11 @@ public sealed class CommandMenuView : UserControl
         IReadOnlyList<CommandNamespace>? captured = key is { } selected ? this.catalogs.GetValueOrDefault(selected) : null;
         if (captured is null)
         {
-            try { captured = await this.actions.Read(sessionId, CancellationToken.None); }
+            try
+            {
+                captured = await this.actions.Read(sessionId, CancellationToken.None);
+                if (key is { } retried) this.PublishCatalog(retried, captured);
+            }
             catch (Exception error) when (error is not OperationCanceledException)
             {
                 Say(error.Message);
@@ -193,10 +197,7 @@ public sealed class CommandMenuView : UserControl
         {
             IReadOnlyList<CommandNamespace> read = await this.actions.Read(key.Session, cancel.Token);
             if (this.reading != cancel || this.catalogKey != key) return;
-            this.catalogs[key] = read;
-            this.namespaces = read;
-            this.RequestCompletion();
-            this.Render();
+            this.PublishCatalog(key, read);
         }
         catch (OperationCanceledException) { }
         catch (ObjectDisposedException) { }
@@ -216,6 +217,16 @@ public sealed class CommandMenuView : UserControl
                 cancel.Dispose();
             }
         }
+    }
+
+    private void PublishCatalog((Guid Session, string Namespace) key, IReadOnlyList<CommandNamespace> read)
+    {
+        this.catalogs[key] = read;
+        this.failedCatalogs.Remove(key);
+        if (this.catalogKey != key) return;
+        this.namespaces = read;
+        this.RequestCompletion();
+        this.Render();
     }
 
     private void Render()
