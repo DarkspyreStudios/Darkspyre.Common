@@ -15,6 +15,9 @@ public sealed class TelemetryIngressBuffer
         AllowSynchronousContinuations = false,
     });
     private long sequence;
+    private long accepted;
+    private long dropped;
+    private long rejected;
 
     /// <summary>Creates an empty process-lifetime buffer without starting work or opening storage.</summary>
     public TelemetryIngressBuffer()
@@ -27,6 +30,11 @@ public sealed class TelemetryIngressBuffer
         ArgumentNullException.ThrowIfNull(provenance);
         return new Publisher(this, provenance with { });
     }
+
+    /// <summary>Takes process-wide accepted, dropped and rejected counts since the previous take.</summary>
+    /// <gotcha>Only the buffer's single collector takes these deltas; each counter resets as it is taken.</gotcha>
+    public TelemetryIngressHealth TakeHealth() => new(
+        Interlocked.Exchange(ref this.accepted, 0), Interlocked.Exchange(ref this.dropped, 0), Interlocked.Exchange(ref this.rejected, 0));
 
     /// <summary>The single owner-consumed stream of copied primitive envelopes.</summary>
     public ChannelReader<TelemetryEnvelope> Reader => this.queue.Reader;
@@ -51,13 +59,18 @@ public sealed class TelemetryIngressBuffer
         internal bool Matches(TelemetryIngressBuffer buffer, Guid producerId) =>
             ReferenceEquals(owner, buffer) && provenance.ProducerId == producerId;
 
-        internal void RecordTransportLoss(int count) => Interlocked.Add(ref this.dropped, count);
+        internal void RecordTransportLoss(int count)
+        {
+            Interlocked.Add(ref this.dropped, count);
+            Interlocked.Add(ref owner.dropped, count);
+        }
 
         public bool TryWrite(TelemetryNotice notice)
         {
             if (!TelemetryValueCodec.TryCopy(notice, out TelemetryNotice copy))
             {
                 Interlocked.Increment(ref this.rejected);
+                Interlocked.Increment(ref owner.rejected);
                 return false;
             }
 
@@ -66,10 +79,12 @@ public sealed class TelemetryIngressBuffer
             if (!owner.queue.Writer.TryWrite(envelope))
             {
                 Interlocked.Increment(ref this.dropped);
+                Interlocked.Increment(ref owner.dropped);
                 return false;
             }
 
             Interlocked.Increment(ref this.accepted);
+            Interlocked.Increment(ref owner.accepted);
             return true;
         }
 
