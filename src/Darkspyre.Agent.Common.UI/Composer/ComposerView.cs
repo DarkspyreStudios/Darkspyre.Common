@@ -407,6 +407,7 @@ public sealed class ComposerView : UserControl
             label.Classes.Add("attachment-name");
             content.Children.Add(label);
             Button close = Forms.Button("×", "ghost", () => this.composer.actions.RemoveChip?.Invoke(chip.Key) ?? Task.CompletedTask, ButtonSize.ExtraSmall);
+            Avalonia.Automation.AutomationProperties.SetName(close, $"Remove {chip.Name}");
             ToolTip.SetTip(close, "Remove");
             content.Children.Add(close);
             ToolTip.SetTip(this, chip.Tooltip);
