@@ -27,6 +27,7 @@ public sealed class CommandMenuView : UserControl
     private IReadOnlyList<CommandNamespace>? namespaces;
     private readonly Dictionary<(string? Source, Guid Session, string Namespace), IReadOnlyList<CommandNamespace>> catalogs = [];
     private readonly HashSet<(string? Source, Guid Session, string Namespace)> failedCatalogs = [];
+    private readonly Dictionary<(string? Source, Guid Session, string Namespace), string> catalogErrors = [];
     private (string? Source, Guid Session, string Namespace)? catalogKey;
     private CancellationTokenSource? reading;
     private Task? load;
@@ -83,9 +84,12 @@ public sealed class CommandMenuView : UserControl
             {
                 this.catalogs.Remove(entered);
                 this.failedCatalogs.Remove(entered);
+                this.catalogErrors.Remove(entered);
             }
             this.namespaces = key is { } selected ? this.catalogs.GetValueOrDefault(selected) : null;
         }
+        if (before != "/" && this.draft == "/" && key is { } root && root.Namespace.Length == 0)
+            this.failedCatalogs.Remove(root);
         if (beforeSession != state.SessionId || beforeSource != state.Source || before != state.Draft) this.RequestCompletion();
         this.LoadNamespaces();
         this.Render();
@@ -210,7 +214,10 @@ public sealed class CommandMenuView : UserControl
             if (this.reading == cancel && this.catalogKey == key)
             {
                 this.failedCatalogs.Add(key);
-                if (this.session == key.Session && this.source == key.Source && this.draftRevision == revision && this.draft == draft) this.actions.Say(error.Message);
+                this.catalogErrors[key] = error.Message;
+                if (key.Namespace.Length != 0 && this.session == key.Session && this.source == key.Source && this.draftRevision == revision && this.draft == draft)
+                    this.actions.Say(error.Message);
+                this.Render();
             }
         }
         finally
@@ -227,6 +234,7 @@ public sealed class CommandMenuView : UserControl
     {
         this.catalogs[key] = read;
         this.failedCatalogs.Remove(key);
+        this.catalogErrors.Remove(key);
         if (this.catalogKey != key) return;
         this.namespaces = read;
         this.RequestCompletion();
@@ -236,7 +244,8 @@ public sealed class CommandMenuView : UserControl
     private void Render()
     {
         CommandNamespace? shown = ComposerCommandLine.Parse(this.draft) is { } line ? this.Find(line.Namespace) : null;
-        MenuShown current = new(this.session, this.source, this.draft, this.offer, shown, this.completion, this.completionNote, this.namespaces);
+        string? catalogError = this.catalogKey is { } key ? this.catalogErrors.GetValueOrDefault(key) : null;
+        MenuShown current = new(this.session, this.source, this.draft, this.offer, shown, this.completion, this.completionNote, this.namespaces, catalogError);
         if (current == this.drawn) return;
         this.drawn = current;
         this.offered.Content = this.offer is { } prepared && prepared.Session == this.session && prepared.Source == this.source ? this.Offered(prepared) : null;
@@ -284,6 +293,8 @@ public sealed class CommandMenuView : UserControl
         if (this.draft.StartsWith('/') && !this.draft.Any(char.IsWhiteSpace))
         {
             string typed = this.draft[1..];
+            if (this.catalogKey is { } key && this.catalogErrors.TryGetValue(key, out string? error))
+                list.Children.Add(Forms.Text(error, "attach-error", "command-status"));
             foreach (CommandEntry builtIn in (this.namespaces ?? []).Where(item => item.BuiltIn).SelectMany(item => item.Entries)
                          .Where(item => item.Id.StartsWith(typed, StringComparison.OrdinalIgnoreCase)))
                 list.Children.Add(Command("/" + builtIn.Id, builtIn.Description, () => this.setDraft("/" + builtIn.Id)));
@@ -486,5 +497,6 @@ public sealed class CommandMenuView : UserControl
     }
 
     private sealed record MenuShown(Guid? Session, string? Source, string Draft, OfferedPrompt? Offer, CommandNamespace? Namespace,
-        (string Key, IReadOnlyList<string> Values, bool HasMore)? Completion, string? Note, IReadOnlyList<CommandNamespace>? Namespaces);
+        (string Key, IReadOnlyList<string> Values, bool HasMore)? Completion, string? Note, IReadOnlyList<CommandNamespace>? Namespaces,
+        string? CatalogError);
 }
