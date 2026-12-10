@@ -2,6 +2,7 @@
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:icons="using:Darkspyre.Agent.Common.UI.Icons"
         xmlns:controls="using:Darkspyre.Agent.Common.UI.Controls"
+        xmlns:composition="using:Darkspyre.Agent.Common.UI.Composition"
         x:Class="Darkspyre.Agent.Common.UI.Themes.ControlStyles">
   <!--
     The common controls in the look the shell had: the component library's variants, sizes, radii and colours, and the
@@ -1379,5 +1380,202 @@
   </Style>
   <Style Selector="Decorator.status-light.light-busy Ellipse.status-dot">
     <Setter Property="Fill" Value="{DynamicResource color-info.brush}" />
+  </Style>
+
+  <!-- The shared composer and status bar: the look ComposerView and StatusBarView draw with, so every consumer of the
+       library, a host panel included, styles its own controls the same way. -->
+  <Style Selector="Border.composer">
+    <Setter Property="Margin" Value="9,0,9,9" />
+    <Setter Property="Padding" Value="12,11,12,3" />
+    <Setter Property="BorderBrush" Value="{DynamicResource line.brush}" />
+    <Setter Property="BorderThickness" Value="1" />
+    <Setter Property="CornerRadius" Value="{DynamicResource shell-radius}" />
+    <Setter Property="BoxShadow" Value="{DynamicResource shadow-panel}" />
+    <Setter Property="Background" Value="{DynamicResource panel.brush}" />
+  </Style>
+  <Style Selector="Border.composer:focus-within, Border.composer.composer-drop-target">
+    <Setter Property="BorderBrush" Value="{DynamicResource accent.brush}" />
+  </Style>
+  <Style Selector="Border.composer.composer-drop-target">
+    <Setter Property="Background" Value="{DynamicResource raised.brush}" />
+  </Style>
+  <Style Selector="TextBox.composer-prompt">
+    <Setter Property="Background" Value="Transparent" />
+    <Setter Property="BorderThickness" Value="0" />
+    <Setter Property="Padding" Value="0" />
+    <Setter Property="MinHeight" Value="21" />
+    <Setter Property="FontFamily" Value="{DynamicResource font-body}" />
+    <Setter Property="FontSize" Value="{DynamicResource font-size-body}" />
+  </Style>
+  <!-- The empty box offers the assistant's suggested reply as its placeholder; Tab takes it. -->
+  <Style Selector="TextBox.composer-prompt.suggestion">
+    <Setter Property="FontStyle" Value="Italic" />
+  </Style>
+  <Style Selector="TextBox.composer-prompt:focus /template/ Border#PART_BorderElement, TextBox.composer-prompt:pointerover /template/ Border#PART_BorderElement">
+    <Setter Property="Background" Value="Transparent" />
+    <Setter Property="BorderThickness" Value="0" />
+  </Style>
+  <Style Selector="Button.go">
+    <Setter Property="Width" Value="26" />
+    <Setter Property="Height" Value="26" />
+    <Setter Property="MinHeight" Value="0" />
+    <Setter Property="Padding" Value="0" />
+    <Setter Property="CornerRadius" Value="13" />
+    <Setter Property="Background" Value="{DynamicResource accent.brush}" />
+    <Setter Property="Foreground" Value="{DynamicResource bg.brush}" />
+    <Setter Property="HorizontalContentAlignment" Value="Center" />
+    <Setter Property="VerticalContentAlignment" Value="Center" />
+  </Style>
+  <Style Selector="Button.go:disabled /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="Background" Value="{DynamicResource raised.brush}" />
+    <Setter Property="Foreground" Value="{DynamicResource faint.brush}" />
+  </Style>
+  <Style Selector="Button.go.stop">
+    <Setter Property="Background" Value="{DynamicResource danger.brush}" />
+    <Setter Property="Foreground" Value="#1a0f10" />
+  </Style>
+  <!-- The model chip's list keeps one width however it is scrolled. -->
+  <Style Selector="AutoCompleteBox.model-chip /template/ Popup#PART_Popup">
+    <Setter Property="Width" Value="360" />
+  </Style>
+  <Style Selector="icons|Icon.permission-icon.readonly">
+    <Setter Property="Foreground" Value="{DynamicResource ok.brush}" />
+  </Style>
+  <Style Selector="icons|Icon.permission-icon.workspace">
+    <Setter Property="Foreground" Value="{DynamicResource accent.brush}" />
+  </Style>
+  <Style Selector="icons|Icon.permission-icon.full">
+    <Setter Property="Foreground" Value="{DynamicResource danger.brush}" />
+  </Style>
+  <Style Selector="StackPanel.branch">
+    <Setter Property="MaxWidth" Value="190" />
+  </Style>
+  <Style Selector="StackPanel.branch > TextBlock">
+    <Setter Property="Foreground" Value="{DynamicResource faint.brush}" />
+    <Setter Property="FontFamily" Value="{DynamicResource font-small}" />
+    <Setter Property="FontSize" Value="{DynamicResource font-size-small}" />
+    <Setter Property="TextTrimming" Value="CharacterEllipsis" />
+    <Setter Property="VerticalAlignment" Value="Center" />
+  </Style>
+  <Style Selector="StackPanel.branch > icons|Icon">
+    <Setter Property="Foreground" Value="{DynamicResource faint.brush}" />
+    <Setter Property="Opacity" Value="0.7" />
+    <Setter Property="VerticalAlignment" Value="Center" />
+  </Style>
+  <Style Selector="Border.attachment">
+    <Setter Property="Padding" Value="8,3,5,3" />
+    <Setter Property="MaxWidth" Value="260" />
+    <Setter Property="BorderBrush" Value="{DynamicResource line.brush}" />
+    <Setter Property="BorderThickness" Value="1" />
+    <Setter Property="CornerRadius" Value="6" />
+    <Setter Property="Background" Value="{DynamicResource raised.brush}" />
+  </Style>
+  <Style Selector="TextBlock.attachment-name">
+    <Setter Property="Foreground" Value="{DynamicResource muted.brush}" />
+    <Setter Property="FontFamily" Value="{DynamicResource font-small}" />
+    <Setter Property="FontSize" Value="{DynamicResource font-size-small}" />
+  </Style>
+  <Style Selector="Border.composer TextBlock.attach-error">
+    <Setter Property="Foreground" Value="{DynamicResource danger.brush}" />
+    <Setter Property="FontFamily" Value="{DynamicResource font-small}" />
+    <Setter Property="FontSize" Value="{DynamicResource font-size-small}" />
+  </Style>
+  <Style Selector="TextBlock.workspace-note">
+    <Setter Property="Foreground" Value="{DynamicResource warn.brush}" />
+    <Setter Property="FontFamily" Value="{DynamicResource font-small}" />
+    <Setter Property="FontSize" Value="{DynamicResource font-size-small}" />
+  </Style>
+  <!-- Commands: a list on the window background, each a name in the code font and what it does. -->
+  <Style Selector="StackPanel.commands">
+    <Setter Property="Background" Value="{DynamicResource bg.brush}" />
+  </Style>
+  <Style Selector="Button.command">
+    <Setter Property="Padding" Value="10,6" />
+    <Setter Property="CornerRadius" Value="0" />
+  </Style>
+  <Style Selector="Button.command:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="Background" Value="{DynamicResource raised.brush}" />
+  </Style>
+  <Style Selector="TextBlock.command-name">
+    <Setter Property="FontFamily" Value="{DynamicResource font-code}" />
+    <Setter Property="FontSize" Value="{DynamicResource font-size-code}" />
+    <Setter Property="Foreground" Value="{DynamicResource accent.brush}" />
+    <Setter Property="TextWrapping" Value="NoWrap" />
+  </Style>
+  <Style Selector="TextBlock.command-what">
+    <Setter Property="FontFamily" Value="{DynamicResource font-secondary}" />
+    <Setter Property="FontSize" Value="{DynamicResource font-size-secondary}" />
+    <Setter Property="Foreground" Value="{DynamicResource muted.brush}" />
+    <Setter Property="TextWrapping" Value="NoWrap" />
+    <Setter Property="TextTrimming" Value="CharacterEllipsis" />
+  </Style>
+  <Style Selector="TextBlock.command-heading">
+    <Setter Property="Padding" Value="10,6,10,2" />
+    <Setter Property="FontFamily" Value="{DynamicResource font-code}" />
+    <Setter Property="FontSize" Value="{DynamicResource font-size-code}" />
+    <Setter Property="Foreground" Value="{DynamicResource text.brush}" />
+  </Style>
+  <Style Selector="TextBlock.command-status">
+    <Setter Property="Padding" Value="10,6" />
+  </Style>
+  <Style Selector="TextBlock.prepared-preview">
+    <Setter Property="MaxHeight" Value="160" />
+    <Setter Property="Foreground" Value="{DynamicResource text.brush}" />
+  </Style>
+
+  <!-- Status bar: one 26 px line of icons, inset and bordered like the composer. -->
+  <Style Selector="Border.statusbar">
+    <Setter Property="Height" Value="26" />
+    <Setter Property="Margin" Value="9,0,9,9" />
+    <Setter Property="Padding" Value="12,0" />
+    <Setter Property="BorderBrush" Value="{DynamicResource line.brush}" />
+    <Setter Property="BorderThickness" Value="1" />
+    <Setter Property="CornerRadius" Value="{DynamicResource shell-radius}" />
+    <Setter Property="BoxShadow" Value="{DynamicResource shadow-panel}" />
+    <Setter Property="Background" Value="{DynamicResource panel.brush}" />
+  </Style>
+  <Style Selector="Border.statusbar TextBlock">
+    <Setter Property="FontFamily" Value="{DynamicResource font-small}" />
+    <Setter Property="FontSize" Value="{DynamicResource font-size-small}" />
+    <Setter Property="Foreground" Value="{DynamicResource faint.brush}" />
+  </Style>
+  <Style Selector="Border.statusbar icons|Icon">
+    <Setter Property="Foreground" Value="{DynamicResource faint.brush}" />
+  </Style>
+  <Style Selector="Button.statusbar-icon">
+    <Setter Property="Width" Value="22" />
+    <Setter Property="Height" Value="22" />
+    <Setter Property="MinHeight" Value="0" />
+    <Setter Property="Padding" Value="0" />
+    <Setter Property="HorizontalContentAlignment" Value="Center" />
+    <Setter Property="VerticalContentAlignment" Value="Center" />
+  </Style>
+  <Style Selector="Button.statusbar-icon.pressed icons|Icon">
+    <Setter Property="Foreground" Value="{DynamicResource accent.brush}" />
+  </Style>
+  <!-- The indexing slot keeps one width, about the context meter's, whether a plugin's item shows in it or not. -->
+  <Style Selector="composition|CompositionTarget.statusbar-indexing">
+    <Setter Property="Width" Value="110" />
+    <Setter Property="ClipToBounds" Value="True" />
+    <Setter Property="VerticalAlignment" Value="Center" />
+  </Style>
+  <Style Selector="ProgressBar.meter">
+    <Setter Property="Width" Value="64" />
+    <Setter Property="Height" Value="4" />
+    <Setter Property="MinHeight" Value="0" />
+    <Setter Property="MinWidth" Value="0" />
+    <Setter Property="CornerRadius" Value="2" />
+    <Setter Property="Background" Value="{DynamicResource line.brush}" />
+    <Setter Property="Foreground" Value="{DynamicResource accent.brush}" />
+  </Style>
+  <!-- A reading in progress keeps its last value and pulses. -->
+  <Style Selector="ProgressBar.meter.updating">
+    <Style.Animations>
+      <Animation Duration="0:0:2.2" IterationCount="Infinite">
+        <KeyFrame Cue="0%"><Setter Property="Opacity" Value="1" /></KeyFrame>
+        <KeyFrame Cue="50%"><Setter Property="Opacity" Value="0.55" /></KeyFrame>
+        <KeyFrame Cue="100%"><Setter Property="Opacity" Value="1" /></KeyFrame>
+      </Animation>
+    </Style.Animations>
   </Style>
 </Styles>

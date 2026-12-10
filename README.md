@@ -354,9 +354,10 @@ An application adds `new CommonTheme()` to its styles before its own. `CommonThe
 including the panel tab (`ToggleButton.plugin-panel-tab`: muted text, an accent underline on the checked tab, the
 faint colour on a disabled tab; a long title trims), the `PanelTabs` row (the background colour over a 1 px line), its
 second-row size (class `second`: the Secondary text entry, 12×5 px padding), the scrolling row's text (class `scroll`:
-the Titles entry), the side panel parts that `PanelParts` builds (the `panel-*` classes below),
-the colour picker's templates, AvaloniaEdit's Fluent templates for the `TextEditor` that `SourceView` and `DiffView`
-draw with, the palette, failure-card, quota-ring and status-light styles, and the
+the Titles entry), the side panel parts that `PanelParts` builds (the `panel-*` classes below), the shared composer and
+status bar that `ComposerView` and `StatusBarView` draw, so a host panel takes the same fonts, sizes and colours as the
+conversation, the colour picker's templates, AvaloniaEdit's Fluent templates for the `TextEditor` that `SourceView` and
+`DiffView` draw with, the palette, failure-card, quota-ring and status-light styles, and the
 `CompositionTarget` template. Three static hooks connect the library to its application, each set once at startup:
 
 | Hook | Receives | Without it |
@@ -505,7 +506,8 @@ change restyles at once. agent-ds's theme supplies all of them.
 | danger, faint, line, ok, warn (`QuotaRing`) | `Color` |
 | control-h, control-h-lg, control-h-sm, control-h-xs, font-size-body, font-size-code, font-size-control, font-size-heading-1 to font-size-heading-5, font-size-secondary, font-size-small, font-size-title | `double` |
 | font-body, font-code, font-control, font-heading-1 to font-heading-5, font-secondary, font-small, font-title | `FontFamily` |
-| radius, radius-lg, radius-md, radius-sm | `CornerRadius` |
+| radius, radius-lg, radius-md, radius-sm, shell-radius | `CornerRadius` |
+| shadow-panel | `BoxShadows` |
 
 The styles also restyle these Fluent resources: ComboBoxBackgroundBorderBrushUnfocused, ComboBoxBackgroundUnfocused,
 ComboBoxDropDownBackground, ComboBoxDropDownBorderBrush, ComboBoxDropdownBorderPadding, ComboBoxDropdownBorderThickness,
