@@ -32,7 +32,7 @@ public sealed class ComposerView : UserControl
     private readonly ComposerActions actions;
     private readonly Func<AttachmentPreviewImages>? imageFactory;
     private AttachmentPreviewImages? images;
-    private readonly HashSet<Guid> sending = [];
+    private readonly HashSet<(Guid Session, string? Source)> sending = [];
     private readonly CommandMenuView? menu;
     private readonly TextBox prompt = new()
     {
@@ -258,10 +258,11 @@ public sealed class ComposerView : UserControl
     private async Task SendAsync()
     {
         if (!this.state.CanSend || this.state.SessionId is not { } submittedSession) return;
+        string? submittedSource = this.state.Source;
         long submittedRevision = this.state.DraftRevision;
         string submitted = this.prompt.Text ?? string.Empty;
         if (submitted.Trim().Length == 0 && this.state.Chips.Count == 0) return;
-        if (!this.sending.Add(submittedSession)) return;
+        if (!this.sending.Add((submittedSession, submittedSource))) return;
         try
         {
             if (this.menu is not null && submitted.Trim().StartsWith('/'))
@@ -269,13 +270,13 @@ public sealed class ComposerView : UserControl
                 (bool handled, bool clear) = await this.menu.RunAsync(submitted);
                 if (handled)
                 {
-                    if (clear) await this.actions.ClearCommand(submittedSession, submittedRevision);
+                    if (clear) await this.actions.ClearCommand(submittedSession, submittedSource, submittedRevision);
                     return;
                 }
             }
         }
-        finally { this.sending.Remove(submittedSession); }
-        if (this.state.SessionId == submittedSession && this.state.DraftRevision == submittedRevision
+        finally { this.sending.Remove((submittedSession, submittedSource)); }
+        if (this.state.SessionId == submittedSession && this.state.Source == submittedSource && this.state.DraftRevision == submittedRevision
             && (this.prompt.Text ?? string.Empty) == submitted) await this.actions.Send();
     }
 

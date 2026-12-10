@@ -37,7 +37,11 @@ public enum PermissionLevel
 /// <param name="Suggestion">The reply the empty box offers, or null.</param>
 public sealed record ComposerState(Guid? SessionId, string Draft, long DraftRevision, PermissionLevel? Level,
     bool Accepting, bool Editable, bool ProviderConfigured, string? Branch, bool Busy, bool CanSend,
-    ShownList<ComposerChip> Chips, string? WorkspaceNote, string? AttachError, string? CommandHelp, string? Suggestion);
+    ShownList<ComposerChip> Chips, string? WorkspaceNote, string? AttachError, string? CommandHelp, string? Suggestion)
+{
+    /// <summary>The owner's source for the selected session, or null for a local session.</summary>
+    public string? Source { get; init; }
+}
 
 /// <summary>One attachment chip: a draft attachment, or a prepared prompt's attachment.</summary>
 /// <param name="Key">The chip's identity: the draft attachment's id, or the prepared attachment's position.</param>
@@ -62,4 +66,4 @@ public sealed record ComposerChip(string Key, string Name, TranscriptPreview? Pr
 public sealed record ComposerActions(Func<string, Task> DraftChanged, Func<Task> Send, Func<Task> Stop,
     Func<PermissionLevel, Task>? SetLevel, Func<Task>? Attach, Func<IReadOnlyList<IStorageItem>, Task>? Drop,
     Func<Visual, Task<ClipboardPaste>>? ReadPaste, Func<ClipboardPaste, Task>? Paste, Func<string, Task>? RemoveChip,
-    Func<Task>? OpenAccess, Action<bool> Page, Func<Guid, long, Task> ClearCommand);
+    Func<Task>? OpenAccess, Action<bool> Page, Func<Guid, string?, long, Task> ClearCommand);

@@ -21,12 +21,13 @@ public sealed class CommandMenuView : UserControl
     private readonly ContentControl offered = new();
     private readonly ContentControl commands = new();
     private Guid? session;
+    private string? source;
     private string draft = string.Empty;
     private long draftRevision;
     private IReadOnlyList<CommandNamespace>? namespaces;
-    private readonly Dictionary<(Guid Session, string Namespace), IReadOnlyList<CommandNamespace>> catalogs = [];
-    private readonly HashSet<(Guid Session, string Namespace)> failedCatalogs = [];
-    private (Guid Session, string Namespace)? catalogKey;
+    private readonly Dictionary<(string? Source, Guid Session, string Namespace), IReadOnlyList<CommandNamespace>> catalogs = [];
+    private readonly HashSet<(string? Source, Guid Session, string Namespace)> failedCatalogs = [];
+    private (string? Source, Guid Session, string Namespace)? catalogKey;
     private CancellationTokenSource? reading;
     private Task? load;
     private OfferedPrompt? offer;
@@ -61,13 +62,15 @@ public sealed class CommandMenuView : UserControl
         ArgumentNullException.ThrowIfNull(state);
         string before = this.draft;
         Guid? beforeSession = this.session;
+        string? beforeSource = this.source;
         string? beforeNamespace = ComposerCommandLine.Parse(before)?.Namespace;
         this.session = state.SessionId;
+        this.source = state.Source;
         this.draft = state.Draft;
         this.draftRevision = state.DraftRevision;
         string? nextNamespace = ComposerCommandLine.Parse(this.draft)?.Namespace;
-        (Guid Session, string Namespace)? key = state.SessionId is { } sessionId
-            ? (sessionId, (nextNamespace ?? string.Empty).ToLowerInvariant()) : null;
+        (string? Source, Guid Session, string Namespace)? key = state.SessionId is { } sessionId
+            ? (state.Source, sessionId, (nextNamespace ?? string.Empty).ToLowerInvariant()) : null;
         if (key != this.catalogKey)
         {
             this.reading?.Cancel();
@@ -83,7 +86,7 @@ public sealed class CommandMenuView : UserControl
             }
             this.namespaces = key is { } selected ? this.catalogs.GetValueOrDefault(selected) : null;
         }
-        if (beforeSession != state.SessionId || before != state.Draft) this.RequestCompletion();
+        if (beforeSession != state.SessionId || beforeSource != state.Source || before != state.Draft) this.RequestCompletion();
         this.LoadNamespaces();
         this.Render();
     }
@@ -98,17 +101,18 @@ public sealed class CommandMenuView : UserControl
         string command = submitted.Trim();
         if (!command.StartsWith('/')) return (false, false);
         if (this.session is not { } sessionId) return (false, false);
+        string? source = this.source;
         long revision = this.draftRevision;
-        bool Current() => this.session == sessionId && this.draftRevision == revision && this.draft == submitted;
+        bool Current() => this.session == sessionId && this.source == source && this.draftRevision == revision && this.draft == submitted;
         void Say(string message) { if (Current()) this.actions.Say(message); }
-        (Guid Session, string Namespace)? key = this.catalogKey;
+        (string? Source, Guid Session, string Namespace)? key = this.catalogKey;
         await this.LoadNamespacesAsync();
         IReadOnlyList<CommandNamespace>? captured = key is { } selected ? this.catalogs.GetValueOrDefault(selected) : null;
         if (captured is null)
         {
             try
             {
-                captured = await this.actions.Read(sessionId, CancellationToken.None);
+                captured = await this.actions.Read(sessionId, source, CancellationToken.None);
                 if (key is { } retried) this.PublishCatalog(retried, captured);
             }
             catch (Exception error) when (error is not OperationCanceledException)
@@ -120,7 +124,7 @@ public sealed class CommandMenuView : UserControl
         CommandEntry? builtIn = captured.Where(item => item.BuiltIn).SelectMany(item => item.Entries)
             .FirstOrDefault(entry => string.Equals("/" + entry.Id, command, StringComparison.OrdinalIgnoreCase));
         if (builtIn is not null)
-            return (true, await this.actions.RunBuiltIn(sessionId, builtIn.Id));
+            return (true, await this.actions.RunBuiltIn(sessionId, source, builtIn.Id));
         if (ComposerCommandLine.Parse(command + " ") is not { } line || captured.FirstOrDefault(item => !item.BuiltIn
             && string.Equals(item.Id, line.Namespace, StringComparison.OrdinalIgnoreCase)) is not { } namespaceId)
         {
@@ -145,11 +149,11 @@ public sealed class CommandMenuView : UserControl
         }
         try
         {
-            (string? message, CommandOffer? result) = await this.actions.Run(sessionId, namespaceId.Id, namespaceId.Revision ?? string.Empty,
+            (string? message, CommandOffer? result) = await this.actions.Run(sessionId, source, namespaceId.Id, namespaceId.Revision ?? string.Empty,
                 resolved.Entry.Id, resolved.Arguments, revision, command);
             this.offer = result is null
-                ? message is null ? null : new(sessionId, null, message, revision)
-                : new(result.SessionId, result, message, revision);
+                ? message is null ? null : new(sessionId, source, null, message, revision)
+                : new(result.SessionId, source, result, message, revision);
             return (true, result is null && message is null);
         }
         catch (Exception error) when (error is not OperationCanceledException)
@@ -188,14 +192,14 @@ public sealed class CommandMenuView : UserControl
         if (ReferenceEquals(this.load, pending)) this.load = null;
     }
 
-    private async Task ReadNamespacesAsync((Guid Session, string Namespace) key)
+    private async Task ReadNamespacesAsync((string? Source, Guid Session, string Namespace) key)
     {
         CancellationTokenSource cancel = this.reading = new();
         long revision = this.draftRevision;
         string draft = this.draft;
         try
         {
-            IReadOnlyList<CommandNamespace> read = await this.actions.Read(key.Session, cancel.Token);
+            IReadOnlyList<CommandNamespace> read = await this.actions.Read(key.Session, key.Source, cancel.Token);
             if (this.reading != cancel || this.catalogKey != key) return;
             this.PublishCatalog(key, read);
         }
@@ -206,7 +210,7 @@ public sealed class CommandMenuView : UserControl
             if (this.reading == cancel && this.catalogKey == key)
             {
                 this.failedCatalogs.Add(key);
-                if (this.session == key.Session && this.draftRevision == revision && this.draft == draft) this.actions.Say(error.Message);
+                if (this.session == key.Session && this.source == key.Source && this.draftRevision == revision && this.draft == draft) this.actions.Say(error.Message);
             }
         }
         finally
@@ -219,7 +223,7 @@ public sealed class CommandMenuView : UserControl
         }
     }
 
-    private void PublishCatalog((Guid Session, string Namespace) key, IReadOnlyList<CommandNamespace> read)
+    private void PublishCatalog((string? Source, Guid Session, string Namespace) key, IReadOnlyList<CommandNamespace> read)
     {
         this.catalogs[key] = read;
         this.failedCatalogs.Remove(key);
@@ -232,10 +236,10 @@ public sealed class CommandMenuView : UserControl
     private void Render()
     {
         CommandNamespace? shown = ComposerCommandLine.Parse(this.draft) is { } line ? this.Find(line.Namespace) : null;
-        MenuShown current = new(this.session, this.draft, this.offer, shown, this.completion, this.completionNote, this.namespaces);
+        MenuShown current = new(this.session, this.source, this.draft, this.offer, shown, this.completion, this.completionNote, this.namespaces);
         if (current == this.drawn) return;
         this.drawn = current;
-        this.offered.Content = this.offer is { } prepared && prepared.Session == this.session ? this.Offered(prepared) : null;
+        this.offered.Content = this.offer is { } prepared && prepared.Session == this.session && prepared.Source == this.source ? this.Offered(prepared) : null;
         this.commands.Content = this.Commands();
     }
 
@@ -313,7 +317,7 @@ public sealed class CommandMenuView : UserControl
             foreach (CommandArgument argument in entry.Arguments)
                 list.Children.Add(Command($"{argument.Name}={(argument.Required ? "" : "?")}",
                     (argument.Required ? "Required. " : "Optional. ") + argument.Description, () => this.UseArgument(argument), "composer-argument"));
-            if (this.completion is { } values && values.Key == CompletionKey(this.session, line, namespaceId))
+            if (this.completion is { } values && values.Key == CompletionKey(this.session, this.source, line, namespaceId))
             {
                 foreach (string value in values.Values)
                     list.Children.Add(Command(value, null, () => this.UseValue(value), "composer-value"));
@@ -349,8 +353,8 @@ public sealed class CommandMenuView : UserControl
         return button;
     }
 
-    private static string CompletionKey(Guid? session, ComposerCommandLine line, CommandNamespace namespaceId) =>
-        $"{session:N}\n{line.Namespace.ToLowerInvariant()}\n{namespaceId.Revision}\n{string.Join(' ', line.Words)}\n"
+    private static string CompletionKey(Guid? session, string? source, ComposerCommandLine line, CommandNamespace namespaceId) =>
+        $"{source}\n{session:N}\n{line.Namespace.ToLowerInvariant()}\n{namespaceId.Revision}\n{string.Join(' ', line.Words)}\n"
         + string.Join("\n", line.Arguments.Select(pair => pair.Key + "=" + pair.Value));
 
     private void RequestCompletion()
@@ -367,14 +371,14 @@ public sealed class CommandMenuView : UserControl
             this.completion = null;
             return;
         }
-        string key = CompletionKey(this.session, line, namespaceId);
+        string key = CompletionKey(this.session, this.source, line, namespaceId);
         CancellationTokenSource cancel = this.completing = new();
         Dictionary<string, string> entered = new(line.ArgumentValues(), StringComparer.Ordinal);
         entered.Remove(typing.Key);
-        _ = this.CompleteAsync(sessionId, namespaceId, entry, typing, entered, key, cancel);
+        _ = this.CompleteAsync(sessionId, this.source, namespaceId, entry, typing, entered, key, cancel);
     }
 
-    private async Task CompleteAsync(Guid sessionId, CommandNamespace namespaceId, CommandEntry entry, KeyValuePair<string, string> typing,
+    private async Task CompleteAsync(Guid sessionId, string? source, CommandNamespace namespaceId, CommandEntry entry, KeyValuePair<string, string> typing,
         IReadOnlyDictionary<string, string> entered, string key, CancellationTokenSource cancel)
     {
         string? note = null;
@@ -384,7 +388,7 @@ public sealed class CommandMenuView : UserControl
             await Task.Delay(this.CompletionDelay, cancel.Token);
             using CancellationTokenSource limit = CancellationTokenSource.CreateLinkedTokenSource(cancel.Token);
             limit.CancelAfter(this.CompletionTimeout);
-            try { values = await this.actions.Complete(sessionId, namespaceId.Id, namespaceId.Revision ?? string.Empty, entry.Id, typing.Key, typing.Value, entered, limit.Token); }
+            try { values = await this.actions.Complete(sessionId, source, namespaceId.Id, namespaceId.Revision ?? string.Empty, entry.Id, typing.Key, typing.Value, entered, limit.Token); }
             catch (OperationCanceledException) when (!cancel.IsCancellationRequested) { note = "Completion took too long. Type the value."; }
         }
         catch (OperationCanceledException) { return; }
@@ -395,7 +399,7 @@ public sealed class CommandMenuView : UserControl
             if (this.completing != cancel || cancel.IsCancellationRequested
                 || ComposerCommandLine.Parse(this.draft) is not { } line
                 || this.Find(line.Namespace) is not { } current || current.Revision is null
-                || CompletionKey(this.session, line, current) != key) return;
+                || CompletionKey(this.session, this.source, line, current) != key) return;
             this.completion = values is { } completed ? (key, completed.Values, completed.HasMore) : null;
             this.completionNote = note;
             this.Render();
@@ -475,12 +479,12 @@ public sealed class CommandMenuView : UserControl
         this.Render();
     }
 
-    private sealed record OfferedPrompt(Guid? Session, CommandOffer? Offer, string? Message, long DraftRevision)
+    private sealed record OfferedPrompt(Guid? Session, string? Source, CommandOffer? Offer, string? Message, long DraftRevision)
     {
         public bool Conflict { get; init; }
         public bool Sending { get; init; }
     }
 
-    private sealed record MenuShown(Guid? Session, string Draft, OfferedPrompt? Offer, CommandNamespace? Namespace,
+    private sealed record MenuShown(Guid? Session, string? Source, string Draft, OfferedPrompt? Offer, CommandNamespace? Namespace,
         (string Key, IReadOnlyList<string> Values, bool HasMore)? Completion, string? Note, IReadOnlyList<CommandNamespace>? Namespaces);
 }

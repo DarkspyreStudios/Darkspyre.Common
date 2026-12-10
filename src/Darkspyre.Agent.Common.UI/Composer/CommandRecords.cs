@@ -59,12 +59,12 @@ public sealed record OfferAttachment(int Index, string Name);
 /// <param name="Dismiss">Dismisses an offered prompt.</param>
 /// <param name="Say">Shows one message in the owner's surface.</param>
 public sealed record CommandMenuActions(
-    Func<Guid, CancellationToken, Task<IReadOnlyList<CommandNamespace>>> Read,
-    Func<Guid, string, string, string, string, string, IReadOnlyDictionary<string, string>, CancellationToken,
+    Func<Guid, string?, CancellationToken, Task<IReadOnlyList<CommandNamespace>>> Read,
+    Func<Guid, string?, string, string, string, string, string, IReadOnlyDictionary<string, string>, CancellationToken,
         Task<(IReadOnlyList<string> Values, bool HasMore)>> Complete,
-    Func<Guid, string, string, string, IReadOnlyDictionary<string, string>, long, string,
+    Func<Guid, string?, string, string, string, IReadOnlyDictionary<string, string>, long, string,
         Task<(string? Message, CommandOffer? Offer)>> Run,
-    Func<Guid, string, Task<bool>> RunBuiltIn,
+    Func<Guid, string?, string, Task<bool>> RunBuiltIn,
     Func<CommandOffer, Task<CommandReviewResult>> Review,
     Func<CommandOffer, Task> SendNow,
     Func<CommandOffer, Task> Dismiss,
