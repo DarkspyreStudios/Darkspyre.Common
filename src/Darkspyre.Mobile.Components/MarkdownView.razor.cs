@@ -36,6 +36,10 @@ public sealed partial class MarkdownView : IAsyncDisposable
 
     private ElementReference element;
     private DotNetObjectReference<MarkdownView>? fileLinks;
+    private DotNetObjectReference<MarkdownView>? copyReceiver;
+    private string? copyError;
+    private long copyAttempt;
+    private bool disposed;
     private string html = string.Empty;
     private string? parsed;
     private IReadOnlyList<string> fences = [];
@@ -52,6 +56,9 @@ public sealed partial class MarkdownView : IAsyncDisposable
 
     [Inject]
     private IJSRuntime Script { get; set; } = null!;
+
+    [Inject]
+    private ITextClipboard Clipboard { get; set; } = null!;
 
     /// <inheritdoc />
     protected override void OnParametersSet()
@@ -76,6 +83,13 @@ public sealed partial class MarkdownView : IAsyncDisposable
         catch (JSDisconnectedException)
         {
             // The page is gone, so nothing is left to colour.
+        }
+        if (!this.disposed)
+        {
+            this.copyReceiver ??= DotNetObjectReference.Create(this);
+            try { await this.Script.InvokeVoidAsync("attachCodeCopy", this.element, this.copyReceiver); }
+            catch (JSException) { }
+            catch (JSDisconnectedException) { }
         }
         if (FileLinkTapped.HasDelegate && this.fileLinks is null)
         {
@@ -114,11 +128,39 @@ public sealed partial class MarkdownView : IAsyncDisposable
     [JSInvokable]
     public Task FileLinkActivated(string target) => FileLinkTapped.InvokeAsync(target);
 
-    /// <inheritdoc />
-    public ValueTask DisposeAsync()
+    /// <summary>Copies the selected displayed code on the device. Called only by the code-copy button.</summary>
+    [JSInvokable]
+    public async Task<bool> CopyCode(string text)
     {
+        if (this.disposed) return false;
+        long attempt = ++this.copyAttempt;
+        this.copyError = null;
+        await this.InvokeAsync(this.StateHasChanged);
+        try
+        {
+            await this.Clipboard.WriteAsync(text);
+            return !this.disposed;
+        }
+        catch (Exception failure) when (failure is not OutOfMemoryException)
+        {
+            if (!this.disposed && attempt == this.copyAttempt)
+            {
+                this.copyError = "Could not copy code.";
+                await this.InvokeAsync(this.StateHasChanged);
+            }
+            return false;
+        }
+    }
+
+    /// <inheritdoc />
+    public async ValueTask DisposeAsync()
+    {
+        this.disposed = true;
+        try { await this.Script.InvokeVoidAsync("detachCodeCopy", this.element); }
+        catch (JSException) { }
+        catch (JSDisconnectedException) { }
+        this.copyReceiver?.Dispose();
         this.fileLinks?.Dispose();
-        return ValueTask.CompletedTask;
     }
 
     // The theme is whatever the page's stylesheet gives now, so a change of the system appearance redraws the diagrams on the next

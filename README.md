@@ -633,7 +633,8 @@ A Razor class library (`net11.0`, no MAUI) of what every Darkspyre mobile app's 
 | `wwwroot/mobile.css` | The mobile theme: light and dark colours, `header`, dense `list` and `row`, `empty`, `card`, `button`, `input`, `icon`, `error`, the Markdown styles and the code colours |
 | `Icons/` | `Prompt`, the desktop's Prompts panel icon (`AppIcons.Prompt`), and Lucide icons as inline SVG components (`Camera`, `ChevronLeft`, `ChevronRight`, `Download`, `Folder`, `Image`, `LogIn`, `LogOut`, `MessageSquare`, `Monitor`, `Paperclip`, `RefreshCw`, `Send`, `Settings`, `TriangleAlert`, `X`) drawn in the current text colour; `Class` adds classes after `icon`. `FileKindIcon` (`Kind` of `FileKind` Image, Pdf, Office, Text or Other) draws the attachment file-kind icons from `AttachmentIconPaths`, the artwork the desktop's attachment icons use |
 | `wwwroot/highlight/` | highlight.js 11.11.1, the common-languages build, and its licence |
-| `wwwroot/markdown.js` | `highlightNew(element)`, `readMermaidTheme(element)` and `interceptFileLinks(element, callback)` |
+| `ITextClipboard` | Plain-text device clipboard contract; a missing text value is null and native failures reach the caller |
+| `wwwroot/markdown.js` | Code highlighting and copy controls, Mermaid theme and file-link interception |
 
 ### Starting it
 
@@ -673,6 +674,10 @@ A screen writes `<MarkdownView Text="@text" />`.
   yet coloured whose `language-<name>` class names a language highlight.js knows. A block in an unknown language, or one
   highlight.js fails on, stays plain text, and a missing or failing script leaves every block plain; no error reaches
   the renderer. highlight.js wraps text in `span` classes and runs no content.
+- `MarkdownView` adds one Copy code button to each displayed code block, including Mermaid fences shown as text. It copies
+  the displayed DOM text through `ITextClipboard` only on activation. A successful copy shows Copied for two seconds; a
+  native failure shows a fixed inline error. Drawn diagrams have no source-copy control. Disposal removes the delegated
+  listener and pending feedback timers.
 - A tapped link navigates the web view unless the host keeps it on the app's pages; a MAUI app uses
   `UseDarkspyreLinkPolicy` from `Darkspyre.Mobile.Maui`. A `FileLinkTapped` callback intercepts file-link taps before
   that policy sees them.
@@ -701,7 +706,9 @@ blazorWebView.UseDarkspyreLinkPolicy();
 
 ### Behaviour
 
-- **`AddDarkspyreMobile`** adds the Blazor WebView and the platform's `ICredentialStore` for the service name. The
+- **`AddDarkspyreMobile`** adds the Blazor WebView, `ITextClipboard` through MAUI's main-thread clipboard and the
+  platform's `ICredentialStore` for the service name. Clipboard reads and writes are plain text; native failures propagate.
+  The
   platform registration is the partial method `AddPlatformCredentials`, which each `Platforms/<platform>/` folder
   implements; on iOS it is SecureStore's `IosKeychainCredentialStore`, the app's device-only Keychain. No shared file
   names an operating system. MAUI's `SecureStorage` is not used.

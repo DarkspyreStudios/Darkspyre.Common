@@ -227,6 +227,31 @@ body {
     border-radius: 8px;
 }
 
+.markdown-code-wrapper {
+    position: relative;
+}
+
+.markdown-code-wrapper pre {
+    padding-top: 48px;
+}
+
+.markdown-code-copy {
+    position: absolute;
+    top: 6px;
+    right: 6px;
+    min-height: 36px;
+    padding: 0 10px;
+    border: 1px solid var(--line);
+    border-radius: 8px;
+    background: var(--panel);
+    color: var(--text);
+    font: inherit;
+}
+
+.markdown-copy-error {
+    color: var(--danger);
+}
+
 .markdown blockquote {
     margin: 8px 0;
     padding-left: 10px;

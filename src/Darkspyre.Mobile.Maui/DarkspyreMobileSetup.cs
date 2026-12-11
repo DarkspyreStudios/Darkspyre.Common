@@ -16,6 +16,7 @@ public static partial class DarkspyreMobileSetup
         ArgumentNullException.ThrowIfNull(builder);
         ArgumentException.ThrowIfNullOrWhiteSpace(credentialService);
         builder.Services.AddMauiBlazorWebView();
+        builder.Services.AddSingleton<Darkspyre.Mobile.Components.ITextClipboard, MauiTextClipboard>();
         AddPlatformCredentials(builder.Services, credentialService);
         return builder;
     }

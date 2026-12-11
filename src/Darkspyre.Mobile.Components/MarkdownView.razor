@@ -1,1 +1,5 @@
 <div class="markdown" @ref="this.element">@((MarkupString)this.html)</div>
+@if (this.copyError is { } error)
+{
+    <p class="markdown-copy-error" role="alert">@error</p>
+}
