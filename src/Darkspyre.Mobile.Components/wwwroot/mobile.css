@@ -220,19 +220,12 @@ body {
 }
 
 .markdown pre {
+    position: relative;
     overflow-x: auto;
-    padding: 10px;
+    padding: 48px 10px 10px;
     background: var(--raised);
     border: 1px solid var(--line);
     border-radius: 8px;
-}
-
-.markdown-code-wrapper {
-    position: relative;
-}
-
-.markdown-code-wrapper pre {
-    padding-top: 48px;
 }
 
 .markdown-code-copy {

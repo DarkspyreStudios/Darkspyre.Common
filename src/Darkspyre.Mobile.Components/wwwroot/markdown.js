@@ -21,7 +21,7 @@ function highlightNew(element) {
     }
 }
 
-// One delegated copy handler per view. Buttons sit beside the pre, so they never enter copied text.
+// One delegated copy handler per view. Each button sits inside the pre but outside its code.
 const codeCopyViews = new WeakMap();
 
 function attachCodeCopy(element, receiver) {
@@ -32,10 +32,11 @@ function attachCodeCopy(element, receiver) {
         state.handler = async event => {
             const button = event.target && event.target.closest ? event.target.closest("button[data-code-copy]") : null;
             if (!button || !element.contains(button)) return;
-            const pre = button.parentElement.querySelector(":scope > pre");
-            if (!pre) return;
+            const pre = button.parentElement;
+            if (!pre || pre.tagName !== "PRE") return;
             const code = pre.querySelector(":scope > code");
-            const text = (code || pre).textContent;
+            const text = code ? code.textContent : Array.from(pre.childNodes)
+                .filter(node => node !== button).map(node => node.textContent).join("");
             const attempt = (state.attempts.get(button) || 0) + 1;
             state.attempts.set(button, attempt);
             clearTimeout(state.timers.get(button));
@@ -61,18 +62,14 @@ function attachCodeCopy(element, receiver) {
     }
     for (const pre of element.querySelectorAll("pre")) {
         if (!pre.querySelector(":scope > code") && !pre.classList.contains("mermaid")) continue;
-        if (pre.parentElement.matches("[data-code-copy-wrapper]")) continue;
-        const wrapper = document.createElement("div");
-        wrapper.className = "markdown-code-wrapper";
-        wrapper.dataset.codeCopyWrapper = "";
+        if (pre.querySelector(":scope > button[data-code-copy]")) continue;
         const button = document.createElement("button");
         button.type = "button";
         button.className = "markdown-code-copy";
         button.dataset.codeCopy = "";
         button.setAttribute("aria-label", "Copy code");
         button.textContent = "Copy code";
-        pre.before(wrapper);
-        wrapper.append(pre, button);
+        pre.append(button);
     }
 }
 
