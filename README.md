@@ -802,7 +802,8 @@ file writer, retention, read authorization, metric processing or export implemen
 fixed value shape and identifier strings, copies the notice and never waits for storage or a consumer. The queue
 holds at most 2,048 envelopes; a notice encodes to at most 4 KiB. Full admission drops the new notice and preserves
 already queued beginnings. Each publisher exposes monotonically accumulated accepted/dropped/rejected counts, including
-loss reported by its transport. The single collector takes and resets process-wide count deltas from the buffer.
+loss reported by its transport. The single collector takes and resets process-wide dropped and rejected deltas from the
+buffer; that process-wide health's accepted count is zero.
 Only the collector or a remote forwarding pump consumes `Reader`; it is not a general plugin service, and switching
 that consumer does not discard the process-lifetime buffer. The queue retains no caller formatter, exception,
 callback, request, plugin object or arbitrary attribute payload.

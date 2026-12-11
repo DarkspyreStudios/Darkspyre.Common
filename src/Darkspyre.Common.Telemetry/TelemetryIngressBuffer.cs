@@ -15,7 +15,6 @@ public sealed class TelemetryIngressBuffer
         AllowSynchronousContinuations = false,
     });
     private long sequence;
-    private long accepted;
     private long dropped;
     private long rejected;
 
@@ -31,10 +30,10 @@ public sealed class TelemetryIngressBuffer
         return new Publisher(this, provenance with { });
     }
 
-    /// <summary>Takes process-wide accepted, dropped and rejected counts since the previous take.</summary>
-    /// <gotcha>Only the buffer's single collector takes these deltas; each counter resets as it is taken.</gotcha>
+    /// <summary>Takes process-wide dropped and rejected counts since the previous take; accepted is zero.</summary>
+    /// <gotcha>Only the buffer's single collector takes these deltas; the loss counters reset as they are taken.</gotcha>
     public TelemetryIngressHealth TakeHealth() => new(
-        Interlocked.Exchange(ref this.accepted, 0), Interlocked.Exchange(ref this.dropped, 0), Interlocked.Exchange(ref this.rejected, 0));
+        0, Interlocked.Exchange(ref this.dropped, 0), Interlocked.Exchange(ref this.rejected, 0));
 
     /// <summary>The single owner-consumed stream of copied primitive envelopes.</summary>
     public ChannelReader<TelemetryEnvelope> Reader => this.queue.Reader;
@@ -84,7 +83,6 @@ public sealed class TelemetryIngressBuffer
             }
 
             Interlocked.Increment(ref this.accepted);
-            Interlocked.Increment(ref owner.accepted);
             return true;
         }
 
