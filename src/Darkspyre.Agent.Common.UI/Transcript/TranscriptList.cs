@@ -81,6 +81,7 @@ public sealed class TranscriptRow(string key, TranscriptRowKind kind)
     public string? Refusal { get; private set; }
 
     internal bool Steered { get; private set; }
+    internal bool Held { get; private set; }
 
     /// <summary>Whether the queued prompt can be steered into the running turn.</summary>
     public bool CanSteer { get; private set; }
@@ -135,12 +136,13 @@ public sealed class TranscriptRow(string key, TranscriptRowKind kind)
         this.ResponseId = null;
     }
 
-    internal void ShowQueued(TranscriptWaiting prompt, string? refusal, bool canSteer, bool canSteerFiles, bool steered = false) =>
-        this.Set(this.Waiting == prompt && this.Refusal == refusal && this.CanSteer == canSteer && this.CanSteerFiles == canSteerFiles && this.Steered == steered, () =>
+    internal void ShowQueued(TranscriptWaiting prompt, string? refusal, bool canSteer, bool canSteerFiles, bool steered = false, bool held = false) =>
+        this.Set(this.Waiting == prompt && this.Refusal == refusal && this.CanSteer == canSteer && this.CanSteerFiles == canSteerFiles && this.Steered == steered && this.Held == held, () =>
         {
             this.Waiting = prompt;
             this.Refusal = refusal;
             this.Steered = steered;
+            this.Held = held;
             this.CanSteer = canSteer;
             this.CanSteerFiles = canSteerFiles;
         });
@@ -207,7 +209,7 @@ public sealed class TranscriptList : UserControl
     /// attachments, so a prompt with files offers the action only where they would go with it.
     /// </summary>
     public void Show(IReadOnlyList<TranscriptMessage> messages, string reasoning, bool busy, int offset, string streaming, string progress,
-        Guid? activeResponseId, IReadOnlyList<TranscriptWaiting> waiting, IReadOnlyList<(TranscriptWaiting Prompt, string Status)> steered,
+        Guid? activeResponseId, IReadOnlyList<TranscriptWaiting> waiting, IReadOnlyList<TranscriptSteered> steered,
         IReadOnlyDictionary<Guid, string> refusals, bool canSteer,
         bool canSteerFiles)
     {
@@ -265,11 +267,11 @@ public sealed class TranscriptList : UserControl
                 item.Position = int.MaxValue;
                 item.ShowQueued(prompt, refusals.GetValueOrDefault(prompt.PromptId), canSteer, canSteerFiles);
             }));
-        foreach (var (prompt, status) in steered)
+        foreach (var (prompt, status, held) in steered)
             wanted.Add((prompt.PromptId.ToString("D"), TranscriptRowKind.Queued, item =>
             {
                 item.Position = int.MaxValue;
-                item.ShowQueued(prompt, status, false, false, steered: true);
+                item.ShowQueued(prompt, status, false, false, steered: true, held: held);
             }));
         foreach (TranscriptRow retained in this.rows.Where(row => row.Kind == TranscriptRowKind.Queued && row.Editing is not null && row.Waiting is not null
             && waiting.All(prompt => prompt.PromptId != row.Waiting.PromptId) && steered.All(item => item.Prompt.PromptId != row.Waiting.PromptId)))
@@ -412,7 +414,7 @@ public sealed class TranscriptRowView : UserControl
                 TranscriptWaiting prompt = this.row.Waiting!;
                 if (this.queued is null || this.queued.Shape != QueuedView.ShapeOf(prompt))
                     this.Content = (this.queued = new QueuedView(this, prompt)).Root;
-                this.queued.Show(prompt, this.row.Refusal, this.row.CanSteer, this.row.CanSteerFiles, this.row.Editing, this.row.Steered);
+                this.queued.Show(prompt, this.row.Refusal, this.row.CanSteer, this.row.CanSteerFiles, this.row.Editing, this.row.Steered, this.row.Held);
                 break;
             default:
                 // The stored reply that took over a streaming row keeps the streaming row's view.
@@ -622,6 +624,8 @@ public sealed class TranscriptRowView : UserControl
         private readonly Button? steer;
         private readonly Button? edit;
         private readonly Button? remove;
+        private readonly Button? resendHeld;
+        private readonly Button? discardHeld;
         private Control? previews;
         private IReadOnlyList<TranscriptPreview>? previewsShown;
         private TranscriptWaiting waiting;
@@ -658,6 +662,10 @@ public sealed class TranscriptRowView : UserControl
             }
             if (owner.actions.Remove is { } remove)
                 actions.Children.Add(this.remove = IconAction(AppIcons.Close, "Remove from queue", "Remove this message from the queue", () => remove(promptId)));
+            if (owner.actions.Resend is { } resend)
+                actions.Children.Add(this.resendHeld = IconAction(AppIcons.Refresh, "Resend", "Resend this message", () => resend(promptId)));
+            if (owner.actions.Discard is { } discard)
+                actions.Children.Add(this.discardHeld = IconAction(AppIcons.Close, "Discard", "Discard this message", () => discard(promptId)));
             this.Root = Turn("user", this.body, actions, "queued");
         }
 
@@ -668,7 +676,7 @@ public sealed class TranscriptRowView : UserControl
 
         internal static string ShapeOf(TranscriptWaiting waiting) => (waiting.Text.Length > 0).ToString();
 
-        internal void Show(TranscriptWaiting waiting, string? refused, bool canSteer, bool canSteerFiles, QueuedDraft? editing, bool steered)
+        internal void Show(TranscriptWaiting waiting, string? refused, bool canSteer, bool canSteerFiles, QueuedDraft? editing, bool steered, bool held)
         {
             this.waiting = waiting;
             if (this.prompt is { } sent && sent.Text != waiting.Text) sent.Text = waiting.Text;
@@ -683,6 +691,8 @@ public sealed class TranscriptRowView : UserControl
                 this.steer.IsVisible = !steered && canSteer && (waiting.Previews.Count == 0 || canSteerFiles) && editing is null;
             if (this.edit is not null) this.edit.IsVisible = !steered && editing is null;
             if (this.remove is not null) this.remove.IsVisible = !steered && editing is null;
+            if (this.resendHeld is not null) this.resendHeld.IsVisible = held && editing is null;
+            if (this.discardHeld is not null) this.discardHeld.IsVisible = held && editing is null;
             if (this.prompt is not null) this.prompt.IsVisible = editing is null;
             if (this.previews is not null) this.previews.IsVisible = editing is null;
             if (editing is null)

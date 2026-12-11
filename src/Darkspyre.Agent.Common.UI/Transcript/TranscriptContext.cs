@@ -38,11 +38,14 @@ public sealed record QueueBegin(QueueBeginStatus Status, object? Handle);
 /// <param name="BeginEdit">Begins a queued edit.</param>
 /// <param name="SaveEdit">Saves text and the kept attachment positions.</param>
 /// <param name="CancelEdit">Cancels a queued edit.</param>
+/// <param name="Resend">Resends a held steer.</param>
+/// <param name="Discard">Discards a held steer.</param>
 /// <param name="ConfirmDiscard">The owner's existing dirty-cancel guard; null adds no guard.</param>
 public sealed record TranscriptActions(Func<Guid, Task>? Edit, Func<Guid, Task>? Steer,
     Func<Guid, Task>? Remove, Func<Guid, Task<QueueBegin>>? BeginEdit,
     Func<Guid, object?, string, IReadOnlyList<int>, Task<QueueSaveStatus>>? SaveEdit,
-    Func<Guid, object?, Task>? CancelEdit, Func<bool, Task<bool>>? ConfirmDiscard = null);
+    Func<Guid, object?, Task>? CancelEdit, Func<Guid, Task>? Resend, Func<Guid, Task>? Discard,
+    Func<bool, Task<bool>>? ConfirmDiscard = null);
 
 /// <summary>One replaceable Markdown text binding supplied by the transcript's owner.</summary>
 public interface ITranscriptMarkdown : IDisposable

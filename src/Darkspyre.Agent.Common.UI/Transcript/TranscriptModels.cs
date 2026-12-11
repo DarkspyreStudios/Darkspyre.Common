@@ -224,6 +224,12 @@ public sealed record TranscriptWaiting(Guid PromptId, string Text, IReadOnlyList
     public override int GetHashCode() => HashCode.Combine(this.PromptId, this.Text, this.Previews.Count);
 }
 
+/// <summary>A steered prompt's status and whether it needs the person's decision.</summary>
+/// <param name="Prompt">The prompt to show.</param>
+/// <param name="Status">The status line.</param>
+/// <param name="Held">Whether Resend and Discard are offered.</param>
+public sealed record TranscriptSteered(TranscriptWaiting Prompt, string Status, bool Held);
+
 // Content equality crosses deserialization boundaries; JSON and bytes cannot use reference equality.
 internal static class TranscriptValues
 {
