@@ -8,7 +8,10 @@ namespace Darkspyre.LocalServices.Platform.MacOS;
 [SupportedOSPlatform("macos")]
 public sealed class MacTelemetryTransport : ITelemetryTransport
 {
-    private const string SocketName = "ingress.sock";
+    // macOS reports a 16-byte address for every unnamed peer, and .NET copies it into a buffer sized by the listener's own
+    // bound name: 3 bytes plus the name. A name under 13 characters overflows it, and the exception is thrown on a
+    // thread-pool thread outside the awaited accept, where nothing can catch it and the process ends.
+    private const string SocketName = "telemetry-ingress.sock";
     private static readonly UTF8Encoding EndpointEncoding = new(false, true);
 
     /// <inheritdoc />

@@ -824,6 +824,8 @@ and its string representation is redacted. It is never an observation or provide
 `TelemetryTransport.cs` declares `ITelemetryTransport` and `ITelemetryListener` in the `Darkspyre.LocalServices`
 namespace, so every consumer keeps its existing imports and the neutral assembly carries no platform reference.
 `LocalIpc.ListenBacklog` is the one listen backlog local listeners ask the operating system for.
+On macOS a Unix socket listener that awaits `AcceptAsync` must bind a name of at least 13 characters. A shorter name
+makes .NET throw on a thread-pool thread outside the awaited call when a peer connects, and the process ends.
 
 `TelemetryFrameCodec` writes a network-order 16-byte producer UUID plus a 32-byte capability, then little-endian
 length-prefixed camel-case primitive JSON. Each frame has one scope, at most 16 items and a 128 KiB encoded payload.
