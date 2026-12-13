@@ -318,6 +318,9 @@ Each folder is its own namespace, `Darkspyre.Agent.Common.UI.<folder>`:
 
 `TranscriptPane` draws local and remote transcripts from neutral records. Its owner supplies Markdown bindings, authorized preview reads, file actions and queue operations. The owner supplies steered prompts with their status separately from waiting prompts. A steered row shows that status and hides the queue actions. A held row offers the owner's Resend and Discard actions. A queue hold arriving after its row is removed or pane is released is cancelled through the captured owner. `AttachmentPreviewImages` shares one lazy decoded image per leased key and releases it when no shown row holds it. `FollowLatest` lives in `.Controls` and keeps a scroll viewer at the newest content until the person scrolls away.
 
+`TranscriptPane` takes a surface automation prefix and session id. Its automation status records the first visible
+layout after each show, or `hidden`; its entry and queued row ids are scoped to that pane.
+
 `ComposerView` and `ModelChipsView` take a surface automation prefix; the composer's input, actions and model pickers
 use that prefix for their automation ids. `PickerChip` applies its required id to the picker it wraps. `StatusBarView`
 uses its surface prefix for status item ids, including the owner's allowance control.

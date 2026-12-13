@@ -172,8 +172,13 @@ public sealed class TranscriptList : UserControl
     private readonly ObservableCollection<TranscriptRow> rows = [];
 
     /// <summary>Creates the list over <paramref name="context"/>.</summary>
-    public TranscriptList(TranscriptContext context, TranscriptActions actions)
+    /// <param name="paneId">The automation id of the pane the list sits in, <c>&lt;prefix&gt;.transcript.&lt;sessionId&gt;</c>. Each row's id starts with it: <c>.entry.&lt;row key&gt;</c>, or <c>.queued.&lt;prompt id&gt;</c> for a queued prompt.</param>
+    /// <param name="context">The owner's transcript context.</param>
+    /// <param name="actions">The owner's row actions.</param>
+    /// <exception cref="ArgumentException"><paramref name="paneId"/> is null or empty.</exception>
+    public TranscriptList(string paneId, TranscriptContext context, TranscriptActions actions)
     {
+        ArgumentException.ThrowIfNullOrEmpty(paneId);
         this.context = context;
         this.actions = actions;
         this.Items = new ItemsControl
@@ -183,7 +188,7 @@ public sealed class TranscriptList : UserControl
             // A row whose content fails shows a row failure card; every other row of the transcript still draws.
             ItemTemplate = new FuncDataTemplate<TranscriptRow>((row, _) => row is null ? null
                 : new UiRegion(row.Kind == TranscriptRowKind.Queued ? "Queued prompt" : "Transcript row",
-                    () => new TranscriptRowView(row, this.context, this.actions)), supportsRecycling: false),
+                    () => new TranscriptRowView(paneId, row, this.context, this.actions)), supportsRecycling: false),
         };
         this.Items.Classes.Add("transcript-content");
         this.Content = this.Items;
@@ -335,6 +340,7 @@ public sealed class TranscriptList : UserControl
 /// </summary>
 public sealed class TranscriptRowView : UserControl
 {
+    private readonly string paneId;
     private readonly TranscriptRow row;
     private readonly TranscriptContext context;
     private readonly TranscriptActions actions;
@@ -346,8 +352,13 @@ public sealed class TranscriptRowView : UserControl
     private int drawn;
 
     /// <summary>Creates the view of <paramref name="row"/>.</summary>
-    public TranscriptRowView(TranscriptRow row, TranscriptContext context, TranscriptActions actions)
+    /// <param name="paneId">The automation id of the pane the row sits in; the view's own id is <c>&lt;paneId&gt;.entry.&lt;row key&gt;</c>, or <c>&lt;paneId&gt;.queued.&lt;prompt id&gt;</c> for a queued prompt.</param>
+    /// <param name="row">The row shown.</param>
+    /// <param name="context">The owner's transcript context.</param>
+    /// <param name="actions">The owner's row actions.</param>
+    public TranscriptRowView(string paneId, TranscriptRow row, TranscriptContext context, TranscriptActions actions)
     {
+        this.paneId = paneId;
         this.row = row;
         this.context = context;
         this.actions = actions;
@@ -424,7 +435,26 @@ public sealed class TranscriptRowView : UserControl
                 else this.message.Show(stored);
                 break;
         }
+        this.ShowIdentity();
     }
+
+    // The row's id is named by the pane and the row's own key, so a streaming row that a stored reply takes over is renamed
+    // with it. A queued prompt is named by its prompt id and reports the state of its row.
+    private void ShowIdentity()
+    {
+        if (this.row.Kind == TranscriptRowKind.Queued)
+        {
+            Avalonia.Automation.AutomationProperties.SetAutomationId(this, QueuedId(this.paneId, this.row.Waiting!.PromptId));
+            Avalonia.Automation.AutomationProperties.SetItemStatus(this, "state:" + QueuedState(this.row));
+            return;
+        }
+        Avalonia.Automation.AutomationProperties.SetAutomationId(this, $"{this.paneId}.entry.{this.row.Key}");
+    }
+
+    private static string QueuedId(string paneId, Guid promptId) => $"{paneId}.queued.{promptId:D}";
+
+    // Held and steered rows come from the steered prompts; every other queued prompt is still pending.
+    private static string QueuedState(TranscriptRow row) => row.Held ? "held" : row.Steered ? "steered" : "pending";
 
     // The edit action of a user turn: it asks the row's turn again, differently.
     private Func<Task>? EditFor(TranscriptMessage turn) => this.actions.Edit is { } edit && turn is { Id: not null, CanAskAgain: true }
@@ -643,6 +673,7 @@ public sealed class TranscriptRowView : UserControl
             this.waiting = waiting;
             this.promptId = waiting.PromptId;
             this.Shape = ShapeOf(waiting);
+            Avalonia.Automation.AutomationProperties.SetAutomationId(this.state, QueuedId(owner.paneId, waiting.PromptId) + ".status");
             this.body.Children.Add(this.state);
             if (waiting.Text.Length > 0) this.body.Children.Add(this.prompt = Prompt(waiting.Text));
             this.body.Children.Add(this.refusal);
@@ -652,6 +683,7 @@ public sealed class TranscriptRowView : UserControl
             if (owner.actions.Steer is { } steerNow)
             {
                 this.steer = Forms.Button("steer now", "ghost", () => steerNow(promptId), ButtonSize.ExtraSmall);
+                Avalonia.Automation.AutomationProperties.SetAutomationId(this.steer, QueuedId(owner.paneId, waiting.PromptId) + ".steer");
                 ToolTip.SetTip(this.steer, "Send this to the agent now, inside the running turn");
                 actions.Children.Add(this.steer);
             }
