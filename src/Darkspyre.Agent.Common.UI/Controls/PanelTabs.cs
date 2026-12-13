@@ -1,7 +1,5 @@
 using Avalonia;
 using Avalonia.Automation;
-using Avalonia.Automation.Peers;
-using Avalonia.Automation.Provider;
 using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
 using Avalonia.Input;
@@ -148,9 +146,9 @@ public sealed class PanelTabs<TKey> : UserControl where TKey : notnull
         e.Handled = true;
     }
 
-    private TabButton Create(PanelTab<TKey> tab)
+    private InvokableToggleButton Create(PanelTab<TKey> tab)
     {
-        TabButton button = new();
+        InvokableToggleButton button = new();
         button.Classes.Add("plugin-panel-tab");
         Apply(button, tab);
         TKey key = tab.Key;
@@ -172,24 +170,6 @@ public sealed class PanelTabs<TKey> : UserControl where TKey : notnull
         AutomationProperties.SetItemStatus(button, tab.Status);
         button.IsChecked = tab.Checked;
         button.IsEnabled = tab.Enabled;
-    }
-
-    /// <summary>A tab's button. UI automation invokes it as a click does.</summary>
-    private sealed class TabButton : ToggleButton
-    {
-        // The click path: toggle, then raise Click, which runs the row's selection callback.
-        internal void Select() => this.OnClick();
-
-        protected override AutomationPeer OnCreateAutomationPeer() => new TabButtonAutomationPeer(this);
-    }
-
-    private sealed class TabButtonAutomationPeer(TabButton button) : ToggleButtonAutomationPeer(button), IInvokeProvider
-    {
-        public void Invoke()
-        {
-            this.EnsureEnabled();
-            button.Select();
-        }
     }
 
     // The empty row's stand-in: a tab's height, never seen, clicked, focused or announced.
