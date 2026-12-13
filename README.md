@@ -370,7 +370,9 @@ conversation, the colour picker's templates, AvaloniaEdit's Fluent templates for
 `ModalLayer.Attach(window)` makes Escape dismiss the topmost dialog of that window. `ModalLayer.Show` puts each
 dialog's view in its own `TextSelectionScope` and focuses the view, so a drag and Select All in a dialog stay in it. It
 first clears the window's selection: the window's adorner layer, which draws plain text's highlight, sits above the
-modal layer, so a highlight left behind would draw over the dialog.
+modal layer, so a highlight left behind would draw over the dialog. The layer keeps its latest 16 close records with
+an id, an owner-recorded outcome and a monotonic timestamp. A `Sheet` accepts an automation id and its owner records
+`Saved` only after committing; closing without an outcome records `Dismissed`.
 
 `ModalLayer.Show` records the element the window has focused before the dialog takes focus (`FocusReturn.Capture`).
 `ModalLayer.Close` moves focus only when it was in the closing dialog or nowhere, so focus the person moved elsewhere,

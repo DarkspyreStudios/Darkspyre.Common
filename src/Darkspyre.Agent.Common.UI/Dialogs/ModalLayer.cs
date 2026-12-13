@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Input;
@@ -16,7 +17,11 @@ namespace Darkspyre.Agent.Common.UI.Dialogs;
 /// </summary>
 public sealed class ModalLayer : Panel
 {
+    private const int CompletionCapacity = 16;
+
     private readonly List<(Border Backdrop, IModal Dialog, FocusReturn Returning)> open = [];
+    private readonly List<ModalCompletion> completions = [];
+    private long closes;
 
     /// <summary>Creates the layer, which takes no space and no input while no dialog is open.</summary>
     public ModalLayer()
@@ -71,6 +76,12 @@ public sealed class ModalLayer : Panel
         return base.MeasureOverride(availableSize);
     }
 
+    /// <summary>
+    /// The last 16 dialog closes in this window, oldest first. <see cref="ModalCompletion.Sequence"/> grows by one per close,
+    /// so a reader that kept the newest sequence it saw finds every later close that is still in the ring. Read it on the UI thread.
+    /// </summary>
+    public IReadOnlyList<ModalCompletion> Completions => [.. this.completions];
+
     /// <summary>The backdrop of the topmost open dialog, or null when none is open.</summary>
     internal Control? TopDialog => this.open.Count > 0 ? this.open[^1].Backdrop : null;
 
@@ -85,6 +96,9 @@ public sealed class ModalLayer : Panel
         int index = this.open.FindIndex(entry => ReferenceEquals(entry.Dialog, dialog));
         if (index < 0) return;
         (Border backdrop, _, FocusReturn returning) = this.open[index];
+        // Recorded before the dialog leaves the tree, so a reader sees the close that happened inside one UI dispatch.
+        this.completions.Add(new ModalCompletion(++this.closes, dialog.AutomationId, dialog.RecordedOutcome, Stopwatch.GetTimestamp()));
+        if (this.completions.Count > CompletionCapacity) this.completions.RemoveAt(0);
         // Focus in the dialog, or nowhere, is the dialog's to hand back; focus the person moved elsewhere, including into the
         // top dialog when a dialog below it closes, stays.
         bool handsBack = FocusReturn.IsWithin(backdrop) || FocusReturn.IsNowhere(backdrop);
@@ -122,4 +136,27 @@ public interface IModal
 
     /// <summary>True for a layer that fills the window: no backdrop padding and no centring.</summary>
     bool FillsWindow => false;
+
+    /// <summary>The dialog's automation id, or null.</summary>
+    string? AutomationId => null;
+
+    /// <summary>The outcome the dialog's owner recorded before closing it; <see cref="ModalOutcome.Dismissed"/> when it recorded none.</summary>
+    ModalOutcome RecordedOutcome => ModalOutcome.Dismissed;
 }
+
+/// <summary>How a dialog's owner says it ended. Dismissed unless the owner recorded otherwise.</summary>
+public enum ModalOutcome
+{
+    /// <summary>The dialog closed without the owner committing anything: Cancel, the close button, Escape or a click outside.</summary>
+    Dismissed,
+
+    /// <summary>The dialog's owner committed its change and then closed it.</summary>
+    Saved,
+}
+
+/// <summary>One dialog close: its sequence number, its automation id, the outcome its owner recorded, and when.</summary>
+/// <param name="Sequence">The close's number in this layer, counted from 1 and growing by one per close.</param>
+/// <param name="AutomationId">The closed dialog's <see cref="IModal.AutomationId"/>, or null.</param>
+/// <param name="Outcome">The closed dialog's <see cref="IModal.RecordedOutcome"/>.</param>
+/// <param name="Timestamp"><see cref="Stopwatch.GetTimestamp"/> when the layer closed the dialog.</param>
+public sealed record ModalCompletion(long Sequence, string? AutomationId, ModalOutcome Outcome, long Timestamp);

@@ -28,9 +28,10 @@ public sealed class Sheet : IModal
     /// </summary>
     public Sheet(ModalLayer layer, string title, Control? content = null, string? description = null, Control? leading = null,
         Control? footer = null, string kind = "sheet", string targetName = "dialog", SurfaceScopeContext? scope = null,
-        DialogSize size = DialogSize.Medium)
+        DialogSize size = DialogSize.Medium, string? automationId = null)
     {
         this.layer = layer;
+        this.AutomationId = automationId;
         StackPanel heading = new() { Spacing = 4 };
         heading.Classes.Add("dialog-header");
         TextBlock titleText = new() { Text = title };
@@ -80,10 +81,17 @@ public sealed class Sheet : IModal
         // dialog then has no background, width limit or padding.
         this.view.Classes.AddRange(kind.Split(' ', StringSplitOptions.RemoveEmptyEntries));
         this.view.Classes.Add(size.StyleClass());
+        if (automationId is not null) Avalonia.Automation.AutomationProperties.SetAutomationId(this.view, automationId);
     }
 
     /// <inheritdoc />
     public Control View => this.view;
+
+    /// <summary>The automation id the sheet was created with, or null. It is also the id of <see cref="View"/>.</summary>
+    public string? AutomationId { get; }
+
+    /// <summary>The outcome <see cref="RecordOutcome"/> stored; <see cref="ModalOutcome.Dismissed"/> when nothing did.</summary>
+    public ModalOutcome RecordedOutcome { get; private set; }
 
     /// <summary>Runs once, when the sheet closes without being answered.</summary>
     public Func<Task>? Dismissed { get; init; }
@@ -101,6 +109,16 @@ public sealed class Sheet : IModal
 
     /// <summary>Told by the owner that it has answered, so the close that follows is not reported as a dismissal too.</summary>
     public void Answered() => this.answered = true;
+
+    /// <summary>
+    /// Records how the owner ended the sheet, so the modal layer's close record carries it. Only the owner's own commit calls
+    /// it, before it closes the sheet.
+    /// </summary>
+    /// <remarks>
+    /// The outcome is a field apart from the flag <see cref="Answered"/> and <see cref="RequestDismiss"/> share: a Cancel, the
+    /// close button, Escape or a click outside never record one, so they close as <see cref="ModalOutcome.Dismissed"/>.
+    /// </remarks>
+    public void RecordOutcome(ModalOutcome outcome) => this.RecordedOutcome = outcome;
 
     /// <summary>Closes the sheet; reported as a dismissal unless it was answered.</summary>
     public void Close()
