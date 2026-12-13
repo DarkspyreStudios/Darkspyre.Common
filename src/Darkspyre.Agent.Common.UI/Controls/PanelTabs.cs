@@ -148,7 +148,7 @@ public sealed class PanelTabs<TKey> : UserControl where TKey : notnull
         e.Handled = true;
     }
 
-    private ToggleButton Create(PanelTab<TKey> tab)
+    private TabButton Create(PanelTab<TKey> tab)
     {
         TabButton button = new();
         button.Classes.Add("plugin-panel-tab");
