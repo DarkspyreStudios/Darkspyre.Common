@@ -1,5 +1,7 @@
 using Avalonia;
 using Avalonia.Automation;
+using Avalonia.Automation.Peers;
+using Avalonia.Automation.Provider;
 using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
 using Avalonia.Input;
@@ -17,6 +19,12 @@ public sealed record PanelTab<TKey>(TKey Key, string Title, bool Checked) where 
 {
     /// <summary>Whether the tab takes clicks. A disabled tab shows in the faint colour; default true.</summary>
     public bool Enabled { get; init; } = true;
+
+    /// <summary>The tab's UI automation id; null for none. It is also what UI automation finds the tab by.</summary>
+    public string? AutomationId { get; init; }
+
+    /// <summary>The tab's UI automation status, such as <c>selected</c>; null for none. The owner of the row supplies it.</summary>
+    public string? Status { get; init; }
 }
 
 /// <summary>What a <see cref="PanelTabs{TKey}"/> row does when its titles are wider than the row.</summary>
@@ -32,8 +40,8 @@ public enum PanelTabsOverflow
 /// <summary>
 /// A row of panel tabs on one line: the side panel's tab row and a panel's own second row. Each tab is a
 /// <c>ToggleButton.plugin-panel-tab</c> whose content is its title. A click shows the clicked tab checked and calls the
-/// selection callback, also for the tab already checked; a disabled tab takes no click. A panel's second row adds the
-/// class <c>second</c>, which sets the smaller second-row size.
+/// selection callback, also for the tab already checked; a disabled tab takes no click. UI automation invokes a tab as a
+/// click does. A panel's second row adds the class <c>second</c>, which sets the smaller second-row size.
 /// <para>
 /// A Trim row: when the titles do not fit, a tab narrower than an equal share keeps its width and the others share the
 /// rest, so the row never wraps and long titles trim. A title that changes after layout lays the row out again, so a tab
@@ -142,7 +150,7 @@ public sealed class PanelTabs<TKey> : UserControl where TKey : notnull
 
     private ToggleButton Create(PanelTab<TKey> tab)
     {
-        ToggleButton button = new();
+        TabButton button = new();
         button.Classes.Add("plugin-panel-tab");
         Apply(button, tab);
         TKey key = tab.Key;
@@ -160,8 +168,28 @@ public sealed class PanelTabs<TKey> : UserControl where TKey : notnull
         button.Content = tab.Title;
         ToolTip.SetTip(button, tab.Title);
         AutomationProperties.SetName(button, tab.Title);
+        AutomationProperties.SetAutomationId(button, tab.AutomationId);
+        AutomationProperties.SetItemStatus(button, tab.Status);
         button.IsChecked = tab.Checked;
         button.IsEnabled = tab.Enabled;
+    }
+
+    /// <summary>A tab's button. UI automation invokes it as a click does.</summary>
+    private sealed class TabButton : ToggleButton
+    {
+        // The click path: toggle, then raise Click, which runs the row's selection callback.
+        internal void Select() => this.OnClick();
+
+        protected override AutomationPeer OnCreateAutomationPeer() => new TabButtonAutomationPeer(this);
+    }
+
+    private sealed class TabButtonAutomationPeer(TabButton button) : ToggleButtonAutomationPeer(button), IInvokeProvider
+    {
+        public void Invoke()
+        {
+            this.EnsureEnabled();
+            button.Select();
+        }
     }
 
     // The empty row's stand-in: a tab's height, never seen, clicked, focused or announced.
