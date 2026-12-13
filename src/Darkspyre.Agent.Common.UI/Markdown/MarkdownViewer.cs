@@ -393,6 +393,45 @@ public sealed class MarkdownViewer : TemplatedControl
         else _ = TextCopy.RequestAsync(block, code);
     }
 
+    /// <summary>Activates the first rendered link whose text equals <paramref name="text"/>, as a click does.</summary>
+    /// <param name="text">The link's displayed text, compared by ordinal equality.</param>
+    /// <returns>False when no rendered link has that text.</returns>
+    /// <remarks>
+    /// The link goes through the same check a click does, so <see cref="LinkActivated"/> is raised only for a link
+    /// <see cref="MarkdownSafety"/> allows, and the link then reads as clicked. A link with no target is disabled and is not
+    /// matched, as a click on it does nothing.
+    /// </remarks>
+    /// <gotcha>Call on the UI thread. The viewer finds links in the text it has drawn, so text set a moment ago may not be there yet.</gotcha>
+    public bool ActivateLink(string text)
+    {
+        ArgumentNullException.ThrowIfNull(text);
+        Link? found = this.renderer.GetVisualDescendants().OfType<TextBlock>().SelectMany(block => RenderedLinksIn(block.Inlines))
+            .FirstOrDefault(link => link.HRef is not null && string.Equals(TextOf(link), text, StringComparison.Ordinal));
+        if (found is null) return false;
+        this.Activate(found);
+        found.IsClicked = true;
+        return true;
+    }
+
+    // Links nest inside spans such as emphasis, and a link may hold other inlines, so the walk goes in document order.
+    private static IEnumerable<Link> RenderedLinksIn(IEnumerable<Avalonia.Controls.Documents.Inline>? inlines)
+    {
+        foreach (Avalonia.Controls.Documents.Inline inline in inlines ?? [])
+        {
+            if (inline is Link link) yield return link;
+            if (inline is Avalonia.Controls.Documents.Span span)
+                foreach (Link inner in RenderedLinksIn(span.Inlines)) yield return inner;
+        }
+    }
+
+    private static string TextOf(Avalonia.Controls.Documents.Inline inline) => inline switch
+    {
+        Avalonia.Controls.Documents.Run run => run.Text ?? string.Empty,
+        Avalonia.Controls.Documents.LineBreak => "\n",
+        Avalonia.Controls.Documents.Span span => string.Concat(span.Inlines.Select(TextOf)),
+        _ => string.Empty,
+    };
+
     private void Activate(object? parameter)
     {
         string? target = parameter switch

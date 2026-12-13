@@ -543,7 +543,8 @@ and inline code and code blocks take `font-code` at `font-size-code`. LiveMarkdo
 - **`MarkdownViewer`** renders Markdown through LiveMarkdown with the policy of `Darkspyre.Common.Markdown`. Raw HTML is
   shown as text; generic attributes and media embeds are off. A link or image target that is not an absolute http or https address with a host, a mailto address
   or a relative path is emptied, so it cannot be followed or loaded. Activating an allowed link raises `LinkActivated`;
-  the viewer opens nothing itself. A caller that sets `LinkSource` (an `IMarkdownLinkSource`) gets its own parse
+  the viewer opens nothing itself. `ActivateLink(text)` activates the first rendered link with matching text through the
+  same policy as a click. A caller that sets `LinkSource` (an `IMarkdownLinkSource`) gets its own parse
   pipeline: an http, https or mailto target is still checked as above, every other target is a link only when the
   source's `Accepts` is true, and a refused link shows as its own text, not as an inert link. The source also adds
   links: each span its `Find` returns in plain text outside links, with adjacent literals searched as one text, and
