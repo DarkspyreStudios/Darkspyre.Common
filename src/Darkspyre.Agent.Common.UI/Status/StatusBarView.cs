@@ -25,16 +25,26 @@ public sealed class StatusBarView : UserControl
     private readonly CompositionTarget target;
 
     /// <summary>Creates the bar over the owner's actions.</summary>
+    /// <param name="automationPrefix">The surface prefix, one or more characters of a-z.</param>
     /// <param name="actions">The actions the controls call.</param>
     /// <param name="allowance">The owner's allowance control, or null when none is shown.</param>
-    public StatusBarView(StatusBarActions actions, Control? allowance = null)
+    public StatusBarView(string automationPrefix, StatusBarActions actions, Control? allowance = null)
     {
+        string prefix = AutomationPrefix.Require(automationPrefix) + ".status.";
         this.actions = actions ?? throw new ArgumentNullException(nameof(actions));
         this.tokens.View.Classes.Add("statusbar-tokens");
         this.export = Icon(AppIcons.Share, "Export conversation", "Save this conversation as markdown", this.actions.Export);
         this.compact = Icon(AppIcons.Compact, "Compact conversation", "Summarise the conversation to free context", this.actions.Compact);
         this.panel = Icon(AppIcons.BottomPanel, "Bottom panel", "Show or hide the bottom panel", this.actions.TogglePanel);
         this.meter.Classes.Add("meter");
+        Avalonia.Automation.AutomationProperties.SetAutomationId(this.messages.View, prefix + "messages");
+        Avalonia.Automation.AutomationProperties.SetAutomationId(this.tools.View, prefix + "tools");
+        Avalonia.Automation.AutomationProperties.SetAutomationId(this.tokens.View, prefix + "tokens");
+        Avalonia.Automation.AutomationProperties.SetAutomationId(this.meter, prefix + "context");
+        Avalonia.Automation.AutomationProperties.SetAutomationId(this.export, prefix + "export");
+        Avalonia.Automation.AutomationProperties.SetAutomationId(this.compact, prefix + "compact");
+        Avalonia.Automation.AutomationProperties.SetAutomationId(this.panel, prefix + "panel");
+        if (allowance is not null) Avalonia.Automation.AutomationProperties.SetAutomationId(allowance, prefix + "allowance");
         Avalonia.Automation.AutomationProperties.SetName(this.meter, "Context used");
         StackPanel stats = new() { Orientation = Orientation.Horizontal, Spacing = 12, VerticalAlignment = VerticalAlignment.Center };
         stats.Classes.Add("statusbar-stats");
