@@ -1004,6 +1004,9 @@ library holds the shared `ServiceDirectory` abstraction and `IServicePackageLeas
 Linux/Windows LocalIpc libraries reference it, `Darkspyre.LocalServices.Contracts` carries the lease contract for
 service consumers, and no LocalIpc library references `Darkspyre.LocalServices` or its contracts.
 
+`MacProcessIncarnation` reads the current process's audit token and a connected socket peer's kernel audit token. It
+formats each as a process id and pid version and extracts the process id from an incarnation.
+
 ## LocalServices packaging tool
 
 `build/Darkspyre.LocalServices.Packaging` supplies the shared `ServicePackageBuild` API and a
