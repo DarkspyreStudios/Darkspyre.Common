@@ -56,6 +56,7 @@ public sealed class Sheet : IModal
         close.Classes.Add("dialog-close");
         close.Click += (_, _) => this.RequestDismiss();
         Avalonia.Automation.AutomationProperties.SetName(close, "Close");
+        Avalonia.Automation.AutomationProperties.SetAutomationId(close, "sheet.close");
         DockPanel top = new();
         DockPanel.SetDock(close, Dock.Right);
         top.Children.Add(close);
@@ -77,6 +78,7 @@ public sealed class Sheet : IModal
         CompositionTarget target = new() { TargetName = targetName, Scope = scope ?? new(), Content = layout };
         target.Classes.Add("dialog-composition-content");
         this.view = new Border { Child = target, Focusable = true };
+        Avalonia.Automation.AutomationProperties.SetItemStatus(this.view, "modal");
         // Each class is added on its own. One class named "sheet provider-editor" matches no Border.sheet style, and the
         // dialog then has no background, width limit or padding.
         this.view.Classes.AddRange(kind.Split(' ', StringSplitOptions.RemoveEmptyEntries));

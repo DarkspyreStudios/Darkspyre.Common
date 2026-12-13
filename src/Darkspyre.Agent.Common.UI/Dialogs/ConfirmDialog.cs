@@ -45,9 +45,11 @@ public sealed class ConfirmDialog : IModal
         Button cancel = new() { Content = cancelLabel };
         cancel.Classes.Add("secondary");
         cancel.Click += (_, _) => this.Finish(false);
+        Avalonia.Automation.AutomationProperties.SetAutomationId(cancel, "confirm.cancel");
         Button go = new() { Content = confirmation };
         go.Classes.Add(destructive ? "destructive" : "primary");
         go.Click += (_, _) => this.Finish(true);
+        Avalonia.Automation.AutomationProperties.SetAutomationId(go, "confirm.ok");
         footer.Children.Add(cancel);
         footer.Children.Add(go);
         // The footer stays in view; a long message scrolls above it.
@@ -58,6 +60,8 @@ public sealed class ConfirmDialog : IModal
         CompositionTarget target = new() { TargetName = "confirmation", Scope = scope ?? new(), Content = frame };
         target.Classes.Add("dialog-composition-content");
         this.view = new Border { Child = target, Focusable = true };
+        Avalonia.Automation.AutomationProperties.SetAutomationId(this.view, "confirm");
+        Avalonia.Automation.AutomationProperties.SetItemStatus(this.view, "modal");
         this.view.Classes.Add("alert-dialog");
         this.view.Classes.Add(size.StyleClass());
     }
