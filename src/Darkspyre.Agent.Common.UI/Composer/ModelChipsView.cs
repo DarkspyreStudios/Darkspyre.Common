@@ -24,9 +24,12 @@ public sealed class ModelChipsView : UserControl
     private bool syncing;
 
     /// <summary>Creates the chips over the owner's actions.</summary>
+    /// <param name="automationPrefix">One or more characters of a-z that start the chips' automation ids, the same prefix the owner's <see cref="ComposerView"/> takes; the ids are <c>&lt;prefix&gt;.composer.model</c>, <c>.thinking</c> and <c>.tier</c>.</param>
     /// <param name="actions">The actions the controls call.</param>
-    public ModelChipsView(ModelChipsActions actions)
+    /// <exception cref="ArgumentException"><paramref name="automationPrefix"/> is empty or holds a character outside a-z.</exception>
+    public ModelChipsView(string automationPrefix, ModelChipsActions actions)
     {
+        string prefix = AutomationPrefix.Require(automationPrefix) + ".composer.";
         this.actions = actions ?? throw new ArgumentNullException(nameof(actions));
         this.model = ModelPicker.Picker(() => this.shownLabel);
         this.model.Classes.Add("model-chip");
@@ -59,9 +62,9 @@ public sealed class ModelChipsView : UserControl
         };
         StackPanel chips = new() { Orientation = Orientation.Horizontal, Spacing = 7, VerticalAlignment = VerticalAlignment.Center };
         chips.Classes.Add("model-controls");
-        chips.Children.Add(new PickerChip(this.model));
-        chips.Children.Add(new PickerChip(this.thinking));
-        chips.Children.Add(new PickerChip(this.tier));
+        chips.Children.Add(new PickerChip(this.model, prefix + "model"));
+        chips.Children.Add(new PickerChip(this.thinking, prefix + "thinking"));
+        chips.Children.Add(new PickerChip(this.tier, prefix + "tier"));
         this.release.Classes.Add("chip");
         this.release.Classes.Add("model-release");
         this.release.Content = new Icon { Source = AppIcons.Close };

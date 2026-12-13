@@ -29,6 +29,7 @@ public sealed class ComposerView : UserControl
         + "so they carry a user message's weight rather than a system instruction's.";
     private static readonly PermissionLevel[] Levels = [PermissionLevel.ReadOnly, PermissionLevel.Workspace, PermissionLevel.Full];
 
+    private readonly string prefix;
     private readonly ComposerActions actions;
     private readonly Func<AttachmentPreviewImages>? imageFactory;
     private AttachmentPreviewImages? images;
@@ -60,18 +61,22 @@ public sealed class ComposerView : UserControl
     private bool stops;
 
     /// <summary>Creates the composer over its owner's actions and the images its chip previews lease from.</summary>
+    /// <param name="automationPrefix">One or more characters of a-z that start every automation id in this view, such as "main"; the ids are <c>&lt;prefix&gt;.composer.input</c>, <c>.send</c>, <c>.stop</c>, <c>.attach</c> and <c>.access</c>.</param>
     /// <param name="actions">The owner's composer actions.</param>
     /// <param name="menuActions">The owner's command menu actions, or null when this composer shows no command menu.</param>
     /// <param name="images">Creates attachment images for each window attachment, or null when chips show no image.</param>
     /// <param name="modelChips">The owner's model controls, or null when none are shown.</param>
-    public ComposerView(ComposerActions actions, CommandMenuActions? menuActions = null, Func<AttachmentPreviewImages>? images = null, Control? modelChips = null)
+    /// <exception cref="ArgumentException"><paramref name="automationPrefix"/> is empty or holds a character outside a-z.</exception>
+    public ComposerView(string automationPrefix, ComposerActions actions, CommandMenuActions? menuActions = null, Func<AttachmentPreviewImages>? images = null, Control? modelChips = null)
     {
+        this.prefix = AutomationPrefix.Require(automationPrefix) + ".composer.";
         this.actions = actions;
         this.imageFactory = images;
         this.menu = menuActions is null ? null : new CommandMenuView(menuActions, this.SetDraft);
         this.chips = this.NewChips();
         ConversationText.In(this.prompt);
         this.prompt.Classes.Add("composer-prompt");
+        Avalonia.Automation.AutomationProperties.SetAutomationId(this.prompt, this.prefix + "input");
         this.prompt.TextChanged += (_, _) =>
         {
             if (!this.syncing) this.SetDraft(this.prompt.Text ?? string.Empty);
@@ -104,6 +109,7 @@ public sealed class ComposerView : UserControl
                 _ = this.actions.SetLevel?.Invoke(chosen) ?? Task.CompletedTask;
         };
         this.attach = IconButton(AppIcons.Attachment, "Attach a document or image", this.AttachAsync);
+        Avalonia.Automation.AutomationProperties.SetAutomationId(this.attach, this.prefix + "attach");
         this.access = IconButton(AppIcons.Folder, "Folders this session may reach", this.OpenAccessAsync);
         this.branch.Classes.Add("branch");
         this.branch.Children.Add(new Icon { Source = AppIcons.Branch, Width = 11, Height = 11 });
@@ -114,7 +120,7 @@ public sealed class ComposerView : UserControl
         this.ShowGo(false);
         WrapPanel bar = new() { ItemSpacing = 7, LineSpacing = 4, VerticalAlignment = VerticalAlignment.Center };
         bar.Classes.Add("composer-bar");
-        bar.Children.Add(new PickerChip(this.permission));
+        bar.Children.Add(new PickerChip(this.permission, this.prefix + "access"));
         bar.Children.Add(this.attach);
         bar.Children.Add(this.access);
         bar.Children.Add(this.branch);
@@ -326,6 +332,7 @@ public sealed class ComposerView : UserControl
         this.go.Classes.Set("stop", busy);
         ToolTip.SetTip(this.go, name);
         Avalonia.Automation.AutomationProperties.SetName(this.go, name);
+        Avalonia.Automation.AutomationProperties.SetAutomationId(this.go, this.prefix + (busy ? "stop" : "send"));
     }
 
     private KeyedViews<string, ComposerChip, AttachmentChip> NewChips() =>

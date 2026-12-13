@@ -16,21 +16,27 @@ namespace Darkspyre.Agent.Common.UI.Controls;
 public sealed class PickerChip : Border
 {
     /// <summary>Creates a chip around a bounded picker.</summary>
-    public PickerChip(ComboBox picker) : this((Control)picker)
+    /// <param name="picker">The picker the chip wraps.</param>
+    /// <param name="automationId">The automation id, set on <paramref name="picker"/> and not on the chip.</param>
+    public PickerChip(ComboBox picker, string automationId) : this((Control)picker, automationId)
     {
     }
 
     /// <summary>Creates a chip around a filtering picker.</summary>
-    public PickerChip(AutoCompleteBox picker) : this((Control)picker)
+    /// <param name="picker">The picker the chip wraps.</param>
+    /// <param name="automationId">The automation id, set on <paramref name="picker"/> and not on the chip.</param>
+    public PickerChip(AutoCompleteBox picker, string automationId) : this((Control)picker, automationId)
     {
     }
 
     /// <summary>The chip is styled as a <see cref="Border"/>, so the <c>Border.picker-chip</c> rules reach it.</summary>
     protected override Type StyleKeyOverride => typeof(Border);
 
-    private PickerChip(Control picker)
+    private PickerChip(Control picker, string automationId)
     {
         ArgumentNullException.ThrowIfNull(picker);
+        ArgumentException.ThrowIfNullOrEmpty(automationId);
+        Avalonia.Automation.AutomationProperties.SetAutomationId(picker, automationId);
         this.Classes.Add("picker-chip");
         this.Child = picker;
         this.Bind(IsVisibleProperty, picker.GetObservable(IsVisibleProperty));
