@@ -323,7 +323,8 @@ layout after each show, or `hidden`; its entry and queued row ids are scoped to 
 
 `ComposerView` and `ModelChipsView` take a surface automation prefix; the composer's input, actions and model pickers
 use that prefix for their automation ids. `PickerChip` applies its required id to the picker it wraps. `StatusBarView`
-uses its surface prefix for status item ids, including the owner's allowance control. `PanelTabs` accepts optional tab
+uses its surface prefix for status item ids, including the owner's allowance control, and tags its fixed-width
+`status-automation` composition slot with that prefix. `PanelTabs` accepts optional tab
 ids and statuses. Its `InvokableToggleButton` peers invoke the same selection path as a click; the right dock uses the
 same control for its panel icons.
 

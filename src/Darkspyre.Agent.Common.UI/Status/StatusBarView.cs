@@ -21,6 +21,7 @@ public sealed class StatusBarView : UserControl
     private readonly Button export;
     private readonly Button compact;
     private readonly Button panel;
+    private readonly CompositionTarget automation;
     private readonly CompositionTarget indexing = new() { TargetName = "status-indexing" };
     private readonly CompositionTarget target;
 
@@ -56,6 +57,9 @@ public sealed class StatusBarView : UserControl
         this.context.Classes.Add("statusbar-meter");
         stats.Children.Add(this.context);
         StackPanel trailing = new() { Orientation = Orientation.Horizontal, Spacing = 4, VerticalAlignment = VerticalAlignment.Center };
+        this.automation = new() { TargetName = "status-automation", Tags = [automationPrefix] };
+        this.automation.Classes.Add("statusbar-automation");
+        trailing.Children.Add(this.automation);
         this.indexing.Classes.Add("statusbar-indexing");
         trailing.Children.Add(this.indexing);
         trailing.Children.Add(this.export);

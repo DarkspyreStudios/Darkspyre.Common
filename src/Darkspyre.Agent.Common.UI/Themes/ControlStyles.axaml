@@ -1553,7 +1553,12 @@
   <Style Selector="Button.statusbar-icon.pressed icons|Icon">
     <Setter Property="Foreground" Value="{DynamicResource accent.brush}" />
   </Style>
-  <!-- The indexing slot keeps one width, about the context meter's, whether a plugin's item shows in it or not. -->
+  <!-- Each slot keeps its width whether a plugin's item shows in it or not. -->
+  <Style Selector="composition|CompositionTarget.statusbar-automation">
+    <Setter Property="Width" Value="110" />
+    <Setter Property="ClipToBounds" Value="True" />
+    <Setter Property="VerticalAlignment" Value="Center" />
+  </Style>
   <Style Selector="composition|CompositionTarget.statusbar-indexing">
     <Setter Property="Width" Value="110" />
     <Setter Property="ClipToBounds" Value="True" />
