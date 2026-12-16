@@ -1,5 +1,6 @@
 using Avalonia.Controls;
 using Avalonia.Layout;
+using Avalonia.Media;
 using Darkspyre.Agent.Common.UI.Composition;
 using Darkspyre.Agent.Common.UI.Controls;
 using Darkspyre.Agent.Common.UI.Icons;
@@ -47,14 +48,21 @@ public sealed class StatusBarView : UserControl
         Avalonia.Automation.AutomationProperties.SetAutomationId(this.panel, prefix + "panel");
         if (allowance is not null) Avalonia.Automation.AutomationProperties.SetAutomationId(allowance, prefix + "allowance");
         Avalonia.Automation.AutomationProperties.SetName(this.meter, "Context used");
-        StackPanel stats = new() { Orientation = Orientation.Horizontal, Spacing = 12, VerticalAlignment = VerticalAlignment.Center };
+        Grid stats = new() { ColumnDefinitions = new("Auto,Auto,*,Auto,Auto"), ColumnSpacing = 12, ClipToBounds = true, VerticalAlignment = VerticalAlignment.Center };
         stats.Classes.Add("statusbar-stats");
         stats.Children.Add(this.messages.View);
+        Grid.SetColumn(this.tools.View, 1);
         stats.Children.Add(this.tools.View);
+        Grid.SetColumn(this.tokens.View, 2);
         stats.Children.Add(this.tokens.View);
-        if (allowance is not null) stats.Children.Add(allowance);
+        if (allowance is not null)
+        {
+            Grid.SetColumn(allowance, 3);
+            stats.Children.Add(allowance);
+        }
         this.context = new Border { Child = this.meter, VerticalAlignment = VerticalAlignment.Center };
         this.context.Classes.Add("statusbar-meter");
+        Grid.SetColumn(this.context, 4);
         stats.Children.Add(this.context);
         StackPanel trailing = new() { Orientation = Orientation.Horizontal, Spacing = 4, VerticalAlignment = VerticalAlignment.Center };
         this.automation = new() { TargetName = "status-automation", Tags = [automationPrefix] };
@@ -102,10 +110,11 @@ public sealed class StatusBarView : UserControl
 
     private static CountView Count(IconSource icon)
     {
-        TextBlock value = new() { VerticalAlignment = VerticalAlignment.Center };
-        StackPanel count = new() { Orientation = Orientation.Horizontal, Spacing = 4, VerticalAlignment = VerticalAlignment.Center };
+        TextBlock value = new() { VerticalAlignment = VerticalAlignment.Center, TextTrimming = TextTrimming.CharacterEllipsis };
+        Grid count = new() { ColumnDefinitions = new("Auto,*"), ColumnSpacing = 4, VerticalAlignment = VerticalAlignment.Center };
         count.Classes.Add("statusbar-count");
         count.Children.Add(new Icon { Source = icon, Width = 13, Height = 13 });
+        Grid.SetColumn(value, 1);
         count.Children.Add(value);
         return new CountView(count, value);
     }
@@ -128,5 +137,5 @@ public sealed class StatusBarView : UserControl
         return button;
     }
 
-    private sealed record CountView(StackPanel View, TextBlock Value);
+    private sealed record CountView(Grid View, TextBlock Value);
 }
