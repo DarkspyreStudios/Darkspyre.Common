@@ -7,6 +7,9 @@ namespace Darkspyre.Agent.Common.UI.Controls;
 /// <summary>A toggle button whose automation peer also invokes the same path as a click.</summary>
 public sealed class InvokableToggleButton : ToggleButton
 {
+    /// <inheritdoc />
+    protected override Type StyleKeyOverride => typeof(ToggleButton);
+
     internal void InvokeClick() => this.OnClick();
 
     /// <inheritdoc />
