@@ -386,6 +386,8 @@ public sealed class ComposerView : UserControl
 
     private sealed class AttachmentChip : Border
     {
+        protected override Type StyleKeyOverride => typeof(Border);
+
         private readonly ComposerView composer;
         private ComposerChip shown;
 
