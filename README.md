@@ -667,6 +667,8 @@ A screen writes `<MarkdownView Text="@text" />`.
 
 ### Behaviour
 
+- A `.header` keeps its left padding at 12px unless `--window-controls-left` names a greater window-controls reach.
+  The property defaults to 0px; a nonzero value leaves 12px between that reach and the header content.
 - A row's `row-body` can shrink between its icons. Its `row-title` and `row-detail` are block lines, so their ellipses
   end within that body before the trailing marker, including when the lines are spans.
 - `MarkdownView` parses with `MarkdownSafety.CreateBuilder` and a link source that accepts and finds nothing, plus one
@@ -718,7 +720,7 @@ the app: they would make the library a web app with its own `_framework/blazor.m
 
 ```csharp
 builder.UseMauiApp<App>().AddDarkspyreMobile("com.example.app"); // the app's own stable credential service name
-blazorWebView.UseDarkspyreLinkPolicy();
+blazorWebView.UseDarkspyreLinkPolicy().UseDarkspyreWindowInsets();
 ```
 
 ### Behaviour
@@ -733,6 +735,10 @@ blazorWebView.UseDarkspyreLinkPolicy();
   cancelled; an http, https or mailto URL is then opened with `Launcher.Default`, so a tapped web link opens in the
   system browser. Every other scheme, including `tel:`, other apps' schemes and the app's own redirect scheme, opens
   nothing.
+- **`UseDarkspyreWindowInsets`** keeps the page's `--window-controls-left` property equal to the iOS window controls'
+  reach from the web view's left edge, or zero when they do not extend beyond the safe area. The web view must fill the
+  window from its left edge. The platform implementation observes each document load and measures after size changes;
+  it disposes the old web view's observation when its handler changes. Shared code names no operating system.
 - **`WebAuthenticatorSignIn`** runs `BrokerSignIn`'s browser step through MAUI's `WebAuthenticator`; one instance is
   both its `IBrowserLauncher` and its `ISignInCallbackFactory`. Its callback's `RedirectUri` is the redirect it was
   created with. `OpenAsync` starts the system sign-in sheet on the main thread without waiting for it, and `WaitAsync`
