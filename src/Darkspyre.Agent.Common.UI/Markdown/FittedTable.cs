@@ -39,6 +39,7 @@ internal sealed class FittedTableNode : BlockNode<Table>
             foreach ((TableCell cell, int column) in Cells(row))
             {
                 MarkdownTextBlock text = new() { TextWrapping = TextWrapping.Wrap, Inlines = [] };
+                text.Classes.Add("ParagraphBlock");
                 foreach (LeafBlock leaf in cell.Descendants<LeafBlock>())
                 {
                     if (leaf.Inline is not { } inlines) continue;
