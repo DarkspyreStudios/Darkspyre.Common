@@ -17,6 +17,8 @@ public sealed class ModelChipsView : UserControl
     private readonly AutoCompleteBox model;
     private readonly ComboBox thinking = new();
     private readonly ComboBox tier = new();
+    private readonly ComboBox access = new();
+    private readonly Button enroll = new();
     private readonly Button release = new();
     private readonly CompositionTarget target;
     private ModelChipsState? shown;
@@ -34,6 +36,7 @@ public sealed class ModelChipsView : UserControl
         this.model = ModelPicker.Picker(() => this.shownLabel);
         this.model.Classes.Add("model-chip");
         this.tier.Classes.Add("tier-chip");
+        this.access.Classes.Add("access-chip");
         this.model.DropDownOpened += (_, _) =>
         {
             if (this.shown is { } current)
@@ -60,11 +63,23 @@ public sealed class ModelChipsView : UserControl
             if (!this.syncing && this.tier.SelectedItem is ComboBoxItem { Tag: string value } && value.Length > 0)
                 _ = this.actions.SetTier(value);
         };
+        this.access.Items.Add(new ComboBoxItem { Content = "Standard", Tag = "off" });
+        this.access.SelectionChanged += (_, _) =>
+        {
+            if (!this.syncing && this.access.SelectedItem is ComboBoxItem { Tag: string value } && this.actions.SetAccess is { } set)
+                _ = set(value == "on");
+        };
         StackPanel chips = new() { Orientation = Orientation.Horizontal, Spacing = 7, VerticalAlignment = VerticalAlignment.Center };
         chips.Classes.Add("model-controls");
         chips.Children.Add(new PickerChip(this.model, prefix + "model"));
         chips.Children.Add(new PickerChip(this.thinking, prefix + "thinking"));
         chips.Children.Add(new PickerChip(this.tier, prefix + "tier"));
+        chips.Children.Add(new PickerChip(this.access, prefix + "access"));
+        this.enroll.Classes.Add("chip");
+        this.enroll.Classes.Add("model-enroll");
+        this.enroll.Click += this.EnrollAsync;
+        Avalonia.Automation.AutomationProperties.SetAutomationId(this.enroll, prefix + "access-enroll");
+        chips.Children.Add(this.enroll);
         this.release.Classes.Add("chip");
         this.release.Classes.Add("model-release");
         this.release.Content = new Icon { Source = AppIcons.Close };
@@ -127,6 +142,31 @@ public sealed class ModelChipsView : UserControl
             finally { this.syncing = false; }
         }
         this.tier.IsEnabled = !state.Busy;
+        ModelChipsAccess? access = state.Access;
+        bool enrollment = access is { Enroll: true } && this.actions.OpenEnrollment is not null;
+        this.access.IsVisible = access is not null && !enrollment;
+        this.access.IsEnabled = access?.Unavailable is null && !state.Busy && this.actions.SetAccess is not null;
+        ToolTip.SetTip(this.access, access?.Unavailable);
+        if (access is not null && !enrollment)
+        {
+            ComboBoxItem on = this.access.Items.OfType<ComboBoxItem>().FirstOrDefault(item => (string)item.Tag! == "on")
+                ?? new ComboBoxItem { Tag = "on" };
+            on.Content = access.Label;
+            if (!this.access.Items.Contains(on)) this.access.Items.Add(on);
+            this.syncing = true;
+            try { this.access.SelectedItem = this.access.Items.OfType<ComboBoxItem>().First(item => (string)item.Tag! == (access.On ? "on" : "off")); }
+            finally { this.syncing = false; }
+        }
+        this.enroll.IsVisible = enrollment;
+        this.enroll.Content = access is null ? null : Forms.Row(new Icon { Source = AppIcons.Lock }, new TextBlock { Text = access.Label });
+        ToolTip.SetTip(this.enroll, access?.Unavailable);
+    }
+
+    private async void EnrollAsync(object? sender, EventArgs e)
+    {
+        if (this.actions.OpenEnrollment is not { } open) return;
+        try { await open(); }
+        catch (Exception error) when (error is not OperationCanceledException) { UiRegion.Report(this.enroll, error); }
     }
 
     private async void ReleaseAsync(object? sender, EventArgs e)

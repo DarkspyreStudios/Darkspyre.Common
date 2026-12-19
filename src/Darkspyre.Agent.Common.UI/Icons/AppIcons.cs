@@ -62,6 +62,12 @@ public static class AppIcons
         <image href="brand-mark.png" width="128" height="128"/>
         """, "0 0 128 128");
 
+    /// <summary>A closed padlock: enrollment is required before access can be enabled.</summary>
+    public static readonly IconSource Lock = IconSource.Fill("""
+        <rect x="3" y="7" width="10" height="7" rx="1.5" fill="none" stroke="currentColor" stroke-width="1.2"/>
+        <path d="M5.5 7V5a2.5 2.5 0 0 1 5 0v2" fill="none" stroke="currentColor" stroke-width="1.2" stroke-linecap="round"/>
+        """, "0 0 16 16");
+
     /// <summary>A failure recorded in the transcript: a triangle with an exclamation mark.</summary>
     public static readonly IconSource Warning = IconSource.Fill("""
         <path d="M8 1.5a1 1 0 0 1 .87.5l6.5 11.25A1 1 0 0 1 14.5 14.75h-13a1 1 0 0 1-.87-1.5L7.13 2A1 1 0 0 1 8 1.5Zm0 4a.75.75 0 0 0-.75.75v3.5a.75.75 0 0 0 1.5 0v-3.5A.75.75 0 0 0 8 5.5Zm0 6.25a.9.9 0 1 0 0 1.8.9.9 0 0 0 0-1.8Z"/>
