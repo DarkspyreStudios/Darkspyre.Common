@@ -101,7 +101,8 @@ public sealed class MarkdownViewerTests
         await ViewSession.WaitForAsync(() => Text(viewer).Contains("End", StringComparison.Ordinal));
         MarkdownTextBlock[] blocks = [.. ViewSession.All<MarkdownTextBlock>(viewer)];
 
-        MarkdownTextBlock[] paragraphs = [.. blocks.Where(block => block.Classes.Contains("ParagraphBlock"))];
+        MarkdownTextBlock[] paragraphs = [.. blocks.Where(block => block.Classes.Contains("ParagraphBlock")
+            || block.Parent is Border border && border.Classes.Contains("fitted-table-cell"))];
         Assert.Equal(["Para inline", "Quote", "Item", "Numbered", "Head", "Cell", "End"], paragraphs.Select(block => block.ActualText.Trim()));
         Assert.All(paragraphs, block => Assert.Equal((body, 21d), (block.FontFamily, block.FontSize)));
         TextBlock[] markers = [.. ViewSession.All<TextBlock>(viewer).Where(block => block.Classes.Contains("ListBlockBullet") || block.Classes.Contains("ListBlockNumber"))];
