@@ -10,6 +10,7 @@
     <PackageReference Include="xunit.runner.visualstudio" />
   </ItemGroup>
   <ItemGroup>
+    <InternalsVisibleTo Include="Darkspyre.Common.Git.SandboxTests" />
     <ProjectReference Include="../../src/Darkspyre.Common.Git/Darkspyre.Common.Git.csproj" />
   </ItemGroup>
   <ItemGroup>

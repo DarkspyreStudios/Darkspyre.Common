@@ -6,5 +6,6 @@
   </PropertyGroup>
   <ItemGroup>
     <InternalsVisibleTo Include="Darkspyre.Common.Git.Tests" />
+    <InternalsVisibleTo Include="Darkspyre.Common.Git.SandboxTests" />
   </ItemGroup>
 </Project>
