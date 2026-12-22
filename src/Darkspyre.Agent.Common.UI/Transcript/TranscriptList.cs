@@ -695,9 +695,17 @@ public sealed class TranscriptRowView : UserControl
             if (owner.actions.Remove is { } remove)
                 actions.Children.Add(this.remove = IconAction(AppIcons.Close, "Remove from queue", "Remove this message from the queue", () => remove(promptId)));
             if (owner.actions.Resend is { } resend)
-                actions.Children.Add(this.resendHeld = IconAction(AppIcons.Refresh, "Resend", "Resend this message", () => resend(promptId)));
+            {
+                this.resendHeld = IconAction(AppIcons.Refresh, "Resend", "Resend this message", () => resend(promptId));
+                Avalonia.Automation.AutomationProperties.SetAutomationId(this.resendHeld, QueuedId(owner.paneId, waiting.PromptId) + ".resend");
+                actions.Children.Add(this.resendHeld);
+            }
             if (owner.actions.Discard is { } discard)
-                actions.Children.Add(this.discardHeld = IconAction(AppIcons.Close, "Discard", "Discard this message", () => discard(promptId)));
+            {
+                this.discardHeld = IconAction(AppIcons.Close, "Discard", "Discard this message", () => discard(promptId));
+                Avalonia.Automation.AutomationProperties.SetAutomationId(this.discardHeld, QueuedId(owner.paneId, waiting.PromptId) + ".discard");
+                actions.Children.Add(this.discardHeld);
+            }
             this.Root = Turn("user", this.body, actions, "queued");
         }
 
