@@ -39,8 +39,11 @@ public enum TranscriptRowKind
 
 /// <summary>
 /// One row of a transcript, kept by its key while it stays in the transcript. Its view redraws on <see cref="Changed"/>;
-/// whether a work stretch is open lives here, so a row scrolled out of view and back keeps it. The reply still streaming
-/// becomes the stored reply's row when that reply is stored, so its view stays.
+/// whether a work stretch is open lives here, so a row scrolled out of view and back keeps it. A regrouping carries an
+/// open explanation's expansion across only by shared identity: a stretch that keeps a stored member id, a tool call id
+/// or a reasoning identity stays open with what a person left on it, and a stretch whose reasoning was open elsewhere
+/// opens across the regrouping. The reply still streaming becomes the stored reply's row when that reply is stored, so
+/// its view stays.
 /// </summary>
 public sealed class TranscriptRow(string key, TranscriptRowKind kind)
 {
@@ -56,7 +59,7 @@ public sealed class TranscriptRow(string key, TranscriptRowKind kind)
     /// <summary>Counts the changes to what the row shows, so a view draws again only for a change it has not drawn.</summary>
     internal int Version { get; private set; }
 
-    /// <summary>The absolute position of the row's first message; <see cref="int.MaxValue"/> for the streaming reply and queued prompts.</summary>
+    /// <summary>The zero-based ordinal of the first message the row shows in the visible history; <see cref="int.MaxValue"/> for the streaming reply and queued prompts.</summary>
     internal int Position { get; set; }
 
     /// <summary>The stored message of a message row or the message a time header precedes.</summary>
@@ -118,12 +121,13 @@ public sealed class TranscriptRow(string key, TranscriptRowKind kind)
             this.TimeHeader = text;
         });
 
-    internal void ShowActivity(IReadOnlyList<TranscriptMessage> messages, bool live, string progress) =>
-        this.Set(this.Activity.SequenceEqual(messages) && this.Live == live && this.Progress == progress, () =>
+    internal void ShowActivity(IReadOnlyList<TranscriptMessage> messages, bool live, string progress, bool expanded) =>
+        this.Set(this.Activity.SequenceEqual(messages) && this.Live == live && this.Progress == progress && this.Expanded == expanded, () =>
         {
             this.Activity = messages;
             this.Live = live;
             this.Progress = progress;
+            this.Expanded = expanded;
         });
 
     internal void ShowStreaming(string text) => this.Set(this.Streaming == text, () => this.Streaming = text);
@@ -212,17 +216,30 @@ public sealed class TranscriptList : UserControl
     /// carries <paramref name="activeResponseId"/>. <paramref name="waiting"/> are the queued prompts, with the reason
     /// each last steer was refused. <paramref name="canSteerFiles"/> says whether that steer takes a prompt's
     /// attachments, so a prompt with files offers the action only where they would go with it.
+    /// <paramref name="liveReasoningKeys"/> are the transient reasoning keys of the reasoning still arriving. When
+    /// supplied, a regrouping carries an open explanation's expansion across by shared identity; when a reader supplies
+    /// none, each row keeps its own expansion with no identity carry, and Build uses the empty set.
     /// </summary>
     public void Show(IReadOnlyList<TranscriptMessage> messages, string reasoning, bool busy, int offset, string streaming, string progress,
         Guid? activeResponseId, IReadOnlyList<TranscriptWaiting> waiting, IReadOnlyList<TranscriptSteered> steered,
         IReadOnlyDictionary<Guid, string> refusals, bool canSteer,
-        bool canSteerFiles)
+        bool canSteerFiles, IReadOnlyList<Guid>? liveReasoningKeys = null)
     {
         List<(string Key, TranscriptRowKind Kind, Action<TranscriptRow> Fill)> wanted = [];
         // The stored replies by the response they finish, for the streaming row that showed them.
         Dictionary<Guid, string> replies = [];
         DateTimeOffset now = DateTimeOffset.Now;
-        foreach (TranscriptLayout.Row row in TranscriptLayout.Build(messages, reasoning, busy, offset))
+        // Two separate identity domains of an open explanation, collected from this list's currently expanded activity
+        // rows only; the sets expire at the end of this call.
+        HashSet<Guid> openReasoningKeys = [];
+        HashSet<Guid> openReasoningIds = [];
+        foreach (TranscriptRow open in this.rows.Where(row => row.Kind == TranscriptRowKind.Activity && row.Expanded))
+            foreach (TranscriptMessage message in open.Activity.Where(message => message.Role == TranscriptMessage.ReasoningRole))
+            {
+                foreach (Guid key in message.ReasoningKeys) openReasoningKeys.Add(key);
+                if (message.Id is { } stored) openReasoningIds.Add(stored);
+            }
+        foreach (TranscriptLayout.Row row in TranscriptLayout.Build(messages, reasoning, busy, offset, liveReasoningKeys))
         {
             if (row.TimeHeader)
             {
@@ -243,7 +260,24 @@ public sealed class TranscriptList : UserControl
                 wanted.Add((RowId(row.Key), TranscriptRowKind.Activity, item =>
                 {
                     item.Position = position;
-                    item.ShowActivity(shown, live, live ? progress : string.Empty);
+                    bool expanded;
+                    if (liveReasoningKeys is null)
+                    {
+                        // A reader that supplies no reasoning identity keeps each row's own expansion: a retained row
+                        // keeps what a person left on it and a new row starts at its default, with no identity carry.
+                        expanded = item.Expanded;
+                    }
+                    else
+                    {
+                        // Identity carry: a stretch that shares a stored member id, a tool call id or a reasoning
+                        // identity with the old one keeps its expansion; a stretch that shares none is replacement work
+                        // and starts closed; a stretch whose reasoning was open elsewhere opens across the regrouping.
+                        // The match uses only those shared identities, never text, time, role alone, row index or
+                        // nearest neighbour.
+                        expanded = Retains(item.Activity, shown) ? item.Expanded : false;
+                        if (!expanded && ReasoningOpen(shown, openReasoningKeys, openReasoningIds)) expanded = true;
+                    }
+                    item.ShowActivity(shown, live, live ? progress : string.Empty, expanded);
                 }));
             }
             else
@@ -320,6 +354,19 @@ public sealed class TranscriptList : UserControl
             fill(this.rows[index]);
         }
     }
+
+    // Whether a new stretch keeps an old one's identity: shared non-null stored member ids, shared tool call ids or a
+    // shared reasoning identity, not the row key alone.
+    private static bool Retains(IReadOnlyList<TranscriptMessage> previous, IReadOnlyList<TranscriptMessage> current) =>
+        current.Any(message => previous.Any(other => other.Id is { } stored && other.Id == message.Id
+            || (other.Call is { } call && message.Call?.CallId == call.CallId)
+            || other.ReasoningKeys.Intersect(message.ReasoningKeys).Any()));
+
+    // Whether a destination's reasoning was open elsewhere: its reasoning members share a transient key or carry the
+    // same stored reasoning id.
+    private static bool ReasoningOpen(IReadOnlyList<TranscriptMessage> shown, HashSet<Guid> openReasoningKeys, HashSet<Guid> openReasoningIds) =>
+        shown.Any(message => message.Role == TranscriptMessage.ReasoningRole
+            && (message.ReasoningKeys.Any(openReasoningKeys.Contains) || message.Id is { } id && openReasoningIds.Contains(id)));
 
     /// <summary>Empties the list, as when the conversation it shows changes.</summary>
     public void Clear()
@@ -415,6 +462,9 @@ public sealed class TranscriptRowView : UserControl
                     this.Content = this.activity;
                 }
                 this.activity.Update(this.row.Activity, this.row.Live, this.row.Progress);
+                // A reused control whose row now holds a different expansion draws it within this render; the expander's
+                // existing opening event builds the updated blocks.
+                if (this.activity.Content is Expander drawn && drawn.IsExpanded != this.row.Expanded) drawn.IsExpanded = this.row.Expanded;
                 break;
             case TranscriptRowKind.Streaming:
                 // A streaming reply updates only its own Markdown view's text.

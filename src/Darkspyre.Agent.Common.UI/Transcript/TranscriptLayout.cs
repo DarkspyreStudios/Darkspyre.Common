@@ -9,7 +9,7 @@ internal static class TranscriptLayout
 
         internal bool TimeHeader { get; init; }
 
-        /// <summary>The absolute position of the row's first message.</summary>
+        /// <summary>The zero-based ordinal of the first message the row shows in the visible history.</summary>
         internal int Position { get; init; }
     }
 
@@ -19,19 +19,26 @@ internal static class TranscriptLayout
     /// shown as its own row. Reasoning still arriving joins the last activity row, or starts one. A message with no
     /// text has no row unless it is a reply or prompt that holds attachment previews.
     /// Row keys hold absolute turn positions: <paramref name="offset"/> is how many stored turns come before
-    /// <paramref name="messages"/>, so a key stays the same when older turns are loaded in front.
+    /// <paramref name="messages"/>, so a key stays the same when older turns are loaded in front. Row positions are the
+    /// zero-based ordinals of the messages they first show; they start at <paramref name="offset"/> and advance for
+    /// every input, including a skipped turn and the reasoning still arriving. <paramref name="liveReasoningKeys"/> are
+    /// the transient reasoning keys of that arriving reasoning; a reader that supplies none uses the empty set.
     /// </summary>
-    internal static IReadOnlyList<Row> Build(IReadOnlyList<TranscriptMessage> messages, string liveReasoning = "", bool busy = false, int offset = 0)
+    internal static IReadOnlyList<Row> Build(IReadOnlyList<TranscriptMessage> messages, string liveReasoning = "", bool busy = false, int offset = 0,
+        IReadOnlyList<Guid>? liveReasoningKeys = null)
     {
         List<Row> rows = [];
         List<TranscriptMessage>? activity = null;
         IEnumerable<TranscriptMessage> shown = liveReasoning.Length == 0 ? messages
-            : messages.Append(new TranscriptMessage(TranscriptMessage.ReasoningRole, liveReasoning, null, null, null, false, null, [], [], null, null));
+            : messages.Append(new TranscriptMessage(TranscriptMessage.ReasoningRole, liveReasoning, null, null, null, false, null, [], [], null, null)
+            { ReasoningKeys = liveReasoningKeys ?? [] });
         int index = offset - 1;
+        int ordinal = offset - 1;
         DateTimeOffset? previous = null;
         DateTimeOffset? drawn = null;
         foreach (TranscriptMessage message in shown)
         {
+            ordinal += 1;
             index = message.Sequence is { } sequence ? sequence : index + 1;
             DateTimeOffset? before = previous;
             if (message.Created is { } recorded) previous = recorded;
@@ -45,31 +52,31 @@ internal static class TranscriptLayout
                 if (TranscriptTimeHeader.BeginsGroup(drawn, before, at))
                 {
                     activity = null;
-                    rows.Add(new(("time", index), message, null) { Position = index, TimeHeader = true });
+                    rows.Add(new(("time", index), message, null) { Position = ordinal, TimeHeader = true });
                 }
                 drawn = at;
             }
             if (!IsActivity(message))
             {
                 activity = null;
-                rows.Add(new(("message", index), message, null) { Position = index });
+                rows.Add(new(("message", index), message, null) { Position = ordinal });
                 continue;
             }
 
             if (message.Role != "tool" || HasActivity(message))
             {
-                if (activity is null) rows.Add(new(("activity", index), null, activity = []) { Position = index });
+                if (activity is null) rows.Add(new(("activity", index), null, activity = []) { Position = ordinal });
                 activity.Add(message);
             }
             if (message.Outputs.Any(output => output.Parts.Any(part => part.ForPerson)))
-                rows.Add(new(("display", index), message, null) { Position = index });
+                rows.Add(new(("display", index), message, null) { Position = ordinal });
         }
         if (busy)
         {
             // Keep a status line even before the provider emits its first activity or after an
             // intermediate reply. Direct user-facing tool output does not end its activity group.
             int active = activity is null ? -1 : rows.FindLastIndex(row => ReferenceEquals(row.Activity, activity));
-            if (active < 0) rows.Add(new(("activity", index + 1), null, []) { Live = true, Position = index + 1 });
+            if (active < 0) rows.Add(new(("activity", index + 1), null, []) { Live = true, Position = ordinal + 1 });
             else rows[active] = rows[active] with { Live = true };
         }
         return rows;

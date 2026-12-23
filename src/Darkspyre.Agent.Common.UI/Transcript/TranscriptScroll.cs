@@ -30,7 +30,10 @@ public sealed record TranscriptAnchor(string Row, double Offset);
 /// person scrolls once scrolling rests, and shows the Scroll to newest button while the pane is not at the bottom.
 /// Older messages are never released while a left press is held in the pane, or while the transcript holds a selection
 /// the person has not moved on from (a press outside the transcript, or keyboard focus entering a text box outside it):
-/// a release due meanwhile runs once that ends, so a drag and its Copy keep every row the selection covers.
+/// a release due meanwhile runs once that ends, so a drag and its Copy keep every row the selection covers. A release
+/// comes bounded, for a draw already clipped or hidden, which releases at once without measuring, or ordinary, which
+/// waits for a measured layout pass that follows the latest message; a clipped draw defers its automatic refill of
+/// older messages until its owner confirms a shown window.
 /// </summary>
 /// <gotcha>
 /// Every correction runs in <see cref="ScrollViewer.ScrollChanged"/>, which the pane raises at the end of a layout
@@ -60,6 +63,10 @@ public sealed class TranscriptScroll
     private bool movedOn;
     // A release of older messages came while one was deferred.
     private bool due;
+    // Whether the draw the last Release described was already clipped or hidden. It describes that draw, not a user
+    // mode, and stays meaningful after dispatch: a bounded draw releases at once and defers its automatic refill, an
+    // ordinary draw releases on a measured layout pass.
+    private bool boundedWindow;
     private readonly DispatcherTimer reportTimer = new() { Interval = ReportDelay };
     private TranscriptList? list;
     private Owner? owner;
@@ -88,7 +95,7 @@ public sealed class TranscriptScroll
         this.selection = selection;
         this.follow = new FollowLatest(pane);
         this.follow.Scrolled += (_, _) => this.OnScrolled();
-        this.follow.Locked += (_, _) => this.Release();
+        this.follow.Locked += (_, _) => this.Release(bounded: false);
         this.latest = latest;
         // A press held in the pane, as a drag that selects text is; it ends with the release or a cancelled capture.
         pane.AddHandler(InputElement.PointerPressedEvent, (_, args) =>
@@ -112,7 +119,7 @@ public sealed class TranscriptScroll
         };
         pane.ScrollChanged += this.OnScrollChanged;
         // The one path that asks for older messages after the rows change: the end of every layout pass.
-        pane.LayoutUpdated += (_, _) => this.Evaluate();
+        pane.LayoutUpdated += (_, _) => this.Evaluate(afterLayout: true);
         // A push at the top: the pane cannot scroll further up, so only older messages can answer it.
         pane.AddHandler(InputElement.PointerWheelChangedEvent, (_, args) =>
         {
@@ -141,6 +148,10 @@ public sealed class TranscriptScroll
         if (this.owner?.Key == key && ReferenceEquals(this.list, rows)) return;
         this.list = rows;
         this.owner = new Owner(key, scrolled, loadOlder, release);
+        // A different owner starts a fresh draw: nothing is due and no window is bounded yet. The fast return for the
+        // same owner keeps them.
+        this.due = false;
+        this.boundedWindow = false;
         this.follow.Open(start is null || rows.Rows.All(row => row.Key != start.Row));
         this.start = this.follow.Following ? null : start;
         this.top = null;
@@ -156,19 +167,30 @@ public sealed class TranscriptScroll
         this.list = null;
         this.start = null;
         this.top = null;
+        // Nothing is due and no window is bounded once the pane stops being driven.
+        this.due = false;
+        this.boundedWindow = false;
         this.ForgetLoads();
         this.reportTimer.Stop();
         this.latest.IsVisible = false;
     }
 
-    /// <summary>Whether the rows from <paramref name="position"/> on are at least a panel tall.</summary>
+    /// <summary>Whether the rows from <paramref name="position"/> alone fill more than one panel.</summary>
     public bool FillsFrom(int position)
     {
         if (this.list is not { } rows || this.pane.Viewport.Height <= 0) return false;
         double height = 0;
         foreach (Control container in rows.Items.GetRealizedContainers())
-            if (container.DataContext is TranscriptRow { } row && row.Position >= position) height += container.Bounds.Height;
-        return height >= this.pane.Viewport.Height;
+        {
+            // Only a realized row whose height is laid out counts; one that still needs measure or arrange leaves the
+            // cut unestablished. A stretch spanning the cut contributes less than its full height, and no partial
+            // stretch is estimated.
+            if (container.DataContext is not TranscriptRow { } row || row.Position < position) continue;
+            if (!container.IsMeasureValid || !container.IsArrangeValid) return false;
+            height += container.Bounds.Height;
+        }
+        // An exact fit is still Short, so the pane can ask for history.
+        return height > this.pane.Viewport.Height;
     }
 
     /// <summary>
@@ -180,6 +202,9 @@ public sealed class TranscriptScroll
         // A release returns the window to one a load already started from; a load recorded before this window is stale.
         if (this.window != (messageOffset, messageCount)) this.settled = null;
         this.window = (messageOffset, messageCount);
+        // The owner confirmed the draw: a clipped draw's deferred automatic refill ends, even when the displayed count
+        // is identical.
+        this.boundedWindow = false;
         // The layout pass that follows evaluates the new window, also when its rows kept their sizes.
         this.pane.InvalidateMeasure();
     }
@@ -203,12 +228,14 @@ public sealed class TranscriptScroll
 
     /// <summary>
     /// The one way the transcript releases its older messages: at once, or, while a press is held or a selection stands
-    /// that the person has not moved on from, once that ends.
+    /// that the person has not moved on from, once that ends. <paramref name="bounded"/> says the draw was already
+    /// clipped or hidden, so its release needs no measurement; an ordinary draw releases on a measured layout pass.
     /// </summary>
-    public void Release()
+    public void Release(bool bounded)
     {
-        if (this.Deferred) this.due = true;
-        else this.owner?.Release();
+        this.due = true;
+        this.boundedWindow = bounded;
+        this.RunDue();
     }
 
     private void EndHold()
@@ -220,9 +247,21 @@ public sealed class TranscriptScroll
     // A release that came while one was deferred runs once nothing defers it, if the pane still follows.
     private void RunDue()
     {
-        if (!this.due || this.Deferred) return;
-        this.due = false;
-        if (this.follow.Following) this.owner?.Release();
+        if (!this.due) return;
+        if (this.owner is null || !this.follow.Following) { this.due = false; return; }
+        if (this.Deferred) return;
+        if (this.boundedWindow)
+        {
+            // A bounded request consumes the flag before calling the owner, without measuring.
+            this.due = false;
+            this.owner.Release();
+        }
+        else
+        {
+            // An ordinary request keeps the flag set and invalidates measurement to obtain a layout callback, even if
+            // the selection ended without any row changes.
+            this.pane.InvalidateMeasure();
+        }
     }
 
     // The window-level handlers live while the scope is in a window, so a dropped pane is not held by the window.
@@ -274,6 +313,12 @@ public sealed class TranscriptScroll
         if (this.owner is null) return;
         this.start = null;
         this.top = null;
+        // Leaving follow ends any release request; a later return to the bottom asks for a fresh evaluation.
+        if (!this.follow.Following)
+        {
+            this.due = false;
+            this.boundedWindow = false;
+        }
         this.reportTimer.Stop();
         this.reportTimer.Start();
     }
@@ -321,22 +366,49 @@ public sealed class TranscriptScroll
     {
         if (this.owner is null || this.pane.Offset.Y >= AnchoringStarts) return;
         this.pushed ??= this.pane.Extent.Height;
-        this.Evaluate();
+        // A push is a person's move to the top, not a measured layout pass.
+        this.Evaluate(afterLayout: false);
     }
 
     // Asks the owner for the messages before the window, one load at a time: on a push, when the rows do not fill the
     // pane, or scrolled back with the first message in view within PrefetchMessages of the oldest loaded one. Anchoring
-    // keeps the view in place when they arrive above it.
-    private void Evaluate()
+    // keeps the view in place when they arrive above it. A measured layout pass also consumes an ordinary due release
+    // when the rows fill the pane; a pending push or a short view takes the load path and never both in one evaluation.
+    // A progressed load at the current window is waited on before the trim/load split; a no-progress load at it
+    // suppresses only a redundant read, never a later tall trim at the same offset and count.
+    private void Evaluate(bool afterLayout)
     {
         if (this.owner is not { } current || this.list is null || this.loading is not null || !this.pane.IsEffectivelyVisible) return;
         // A correction Place just made is laid out by the next pass, which evaluates again; the rows have not moved yet.
         if (this.pane.Presenter is { IsArrangeValid: false }) return;
         if (this.pushed is { } extent && this.pane.Extent.Height > extent + GrowthTolerance) this.pushed = null;
         bool push = this.pushed is not null;
-        // A push asks again after a load that added nothing; every load waits for the owner to show the window it made.
-        if (this.settled is { } last && last.Window == this.window && (last.Progressed || !push)) return;
-        if (!push && !this.Short && !this.NearTop) return;
+        // A progressed load at this window is waited on: return before the trim/load split so the due release is held
+        // until the owner publishes the window the load made.
+        if (this.settled is { } last && last.Window == this.window && last.Progressed) return;
+        if (!push && !this.Short && !this.NearTop)
+        {
+            // The rows fill the pane and no push waits. An ordinary due release is consumed on a real layout pass where
+            // a presenter is present and validly measured and arranged, the pane and its rows are validly measured and
+            // arranged, the viewport is positive, and the pane follows at the latest message; a placement that
+            // invalidated arrange keeps the request for the pass it caused, and a missing or stale presenter cannot.
+            if (afterLayout && this.due && !this.Deferred && this.follow.Following && this.follow.AtLatest
+                && this.pane.Presenter is { } presenter && presenter.IsMeasureValid && presenter.IsArrangeValid
+                && this.pane.Viewport.Height > 0 && this.pane.IsMeasureValid && this.pane.IsArrangeValid
+                && this.list.Items.IsMeasureValid && this.list.Items.IsArrangeValid)
+            {
+                // Clear due before calling the callback, so a synchronous new Shown and Release is not wiped on return.
+                this.due = false;
+                current.Release();
+            }
+            return;
+        }
+        // The read path: a no-progress load at this window without a push suppresses a redundant read; an explicit push
+        // still retries after a load that added nothing.
+        if (this.settled is { } done && done.Window == this.window && !push) return;
+        // A clipped draw defers its automatic refill until the owner confirms a shown window, rather than answering
+        // with a false load result.
+        if (this.boundedWindow && this.follow.Following) return;
         _ = this.LoadOlderAsync(current, this.window);
     }
 
@@ -389,6 +461,9 @@ public sealed class TranscriptScroll
         if (load.IsCancellationRequested || !ReferenceEquals(current, this.owner)) return;
         this.settled = (from, progressed);
         if (!progressed) this.pushed = null;
+        // A measured due decision held only by this load is scheduled once the load recorded, if due is still set for
+        // the still-attached owner; a detached load is not revived, and loads or trims do not loop on refusal.
+        if (this.due) this.RunDue();
     }
 
     private Visual Content() => this.pane.Content as Visual ?? this.pane;

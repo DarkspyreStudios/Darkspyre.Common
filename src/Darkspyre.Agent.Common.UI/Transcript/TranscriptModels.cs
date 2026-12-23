@@ -1,4 +1,5 @@
 using System.Text.Json;
+using System.Text.Json.Serialization;
 using Darkspyre.Agent.Common.UI.Icons;
 
 namespace Darkspyre.Agent.Common.UI.Transcript;
@@ -167,6 +168,10 @@ public sealed record TranscriptMessage(string Role, string Text, Guid? Id, int? 
     /// <summary>Existing owner-supported text/PDF document actions; empty keeps the main row unchanged.</summary>
     public IReadOnlyList<TranscriptDocumentAction> Documents { get; init; } = [];
 
+    /// <summary>The transient reasoning keys of this message's reasoning, in order, for carrying its identity across a
+    /// live-to-stored handoff or a regrouping; empty when the reasoning carries no transient key. Not serialized.</summary>
+    [JsonIgnore] public IReadOnlyList<Guid> ReasoningKeys { get; init; } = [];
+
     /// <summary>The reasoning display role.</summary>
     public const string ReasoningRole = "reasoning";
     /// <summary>The context-compaction display role.</summary>
@@ -188,7 +193,7 @@ public sealed record TranscriptMessage(string Role, string Text, Guid? Id, int? 
         && this.CanAskAgain == other.CanAskAgain && Equals(this.Call, other.Call)
         && this.ActivityTitle == other.ActivityTitle && this.ActivityText == other.ActivityText
         && this.Outputs.SequenceEqual(other.Outputs) && this.Previews.SequenceEqual(other.Previews)
-        && this.Documents.SequenceEqual(other.Documents);
+        && this.Documents.SequenceEqual(other.Documents) && this.ReasoningKeys.SequenceEqual(other.ReasoningKeys);
 
     /// <inheritdoc />
     public override int GetHashCode()
@@ -206,6 +211,7 @@ public sealed record TranscriptMessage(string Role, string Text, Guid? Id, int? 
         hash.Add(this.Outputs.Count);
         hash.Add(this.Previews.Count);
         hash.Add(this.Documents.Count);
+        foreach (Guid key in this.ReasoningKeys) hash.Add(key);
         return hash.ToHashCode();
     }
 }
