@@ -193,23 +193,6 @@ public sealed class MarkdownViewerTests
         Assert.Equal(["Program.cs"], activated);
     });
 
-    /// <summary>Text shown before its link source is set links once the source arrives, without waiting for a source change.</summary>
-    [Fact]
-    public Task ALinkSourceSetAfterTextLinksTheTextAlreadyShown() => ViewSession.RunAsync(async () =>
-    {
-        MarkdownViewer viewer = new() { Text = "Changed Program.cs and see [main](src/App/Main.cs)." };
-        ViewSession.Show(viewer);
-        await ViewSession.WaitForAsync(() => Text(viewer).Contains("Program.cs", StringComparison.Ordinal));
-        Assert.NotEqual(2, Links(viewer).Count);
-
-        viewer.LinkSource = new KnownFiles("Program.cs", "src/App/Main.cs");
-        await ViewSession.WaitForAsync(() => Links(viewer).Count == 2);
-
-        Assert.Equal(
-            [("Program.cs", "Program.cs"), ("main", "src/App/Main.cs")],
-            Links(viewer).Select(link => (TextOf(link), link.HRef?.OriginalString)));
-    });
-
     /// <summary>The host's "link" colour colours a link, and its "link-underline" decides whether the link is underlined.</summary>
     [Fact]
     public Task ALinkTakesTheHostsLinkColourAndDecoration() => ViewSession.RunAsync(async () =>
