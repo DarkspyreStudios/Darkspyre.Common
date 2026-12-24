@@ -22,4 +22,6 @@ Each library's version is `<net>.<major>.<minor>.<build>`, set by its property i
 `DarkspyreCommonGitVersion` for `Darkspyre.Common.Git`, `DarkspyreCommonMarkdownVersion` for `Darkspyre.Common.Markdown`,
 `DarkspyreMobileComponentsVersion` for `Darkspyre.Mobile.Components` and `DarkspyreMobileMauiVersion` for
 `Darkspyre.Mobile.Maui`. The first part is the .NET major version the libraries target.
-The last part goes up by one when the library's code changes. Each library's csproj sets `<Version>` from its property.
+The last part goes up only when the previous number was deployed, installed or distributed: a change takes one above the
+last installed or published number, and a number already above that stays. Each library's csproj sets `<Version>` from
+its property.
