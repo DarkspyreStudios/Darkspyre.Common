@@ -1009,6 +1009,14 @@ nearest existing ancestor opened the same way. The leaf stays owner-only, mode 0
 host-local filesystem. The macOS installer uses `HOME` when `UserProfile` resolves to an empty string; the launcher
 still validates the full home path.
 
+The .NET runtime creates its diagnostic socket in `TMPDIR`, and on macOS a scratch folder under Plugin data is too
+long for it, so no diagnostic tool can attach by process id. The macOS launcher therefore also gives the `Memory`
+family, the Search service, `DOTNET_DiagnosticPorts=<user temporary directory>/darkspyre-diag-<hash>,nosuspend`, the
+hash being the first 16 hex digits of the scratch path's SHA-256. The service never waits for a tool; its runtime
+connects whenever one listens on that path, which `ps -E` shows:
+`dotnet-counters collect --diagnostic-port <path> --counters System.Runtime`. The directory is private to the user,
+as the runtime's own socket is. Temporary files stay in the scratch folder.
+
 [Local service contracts and lifecycle](docs/local-services.md) describes the wire, installation and
 ownership behavior. The [shared service design](https://darkspyre.atlassian.net/browse/DSA-855) records this boundary.
 
