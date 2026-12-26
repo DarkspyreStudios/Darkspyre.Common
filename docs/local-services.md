@@ -194,7 +194,9 @@ is held. Accepted peers belong to the hosting layer and are disposed separately.
 and trusted regular-file permissions, and uses `posix_spawn` with a new session and close-on-exec by
 default. It does not execute a shell or resolve an executable through PATH. Standard descriptors point
 to `/dev/null`; the backend owns its diagnostic sink. The child starts in `/` with only explicit HOME,
-TMPDIR, PATH and LANG values. Caller provider credentials, build variables and dynamic-loader overrides
+TMPDIR, PATH and LANG values, and, for a launch whose arguments start `--family Memory`,
+`DOTNET_DiagnosticPorts=<PluginData>/service/diag,nosuspend`, the .NET runtime's short diagnostic port beside the
+scratch folder. Caller provider credentials, build variables and dynamic-loader overrides
 are not inherited. `LinuxDetachedLauncher` adds one optional inherited value: the launching process's nonempty
 `XDG_RUNTIME_DIR`, so a service that launches another service in turn, such as Search's detached backend starting
 PostgreSQL, selects the same user runtime root that the application would (DSA-1307). An absent or empty value is
