@@ -1013,11 +1013,12 @@ still validates the full home path.
 
 The .NET runtime creates its diagnostic socket in `TMPDIR`, and on macOS a scratch folder under Plugin data is too
 long for it, so no diagnostic tool can attach by process id. The macOS launcher therefore also gives the `Memory`
-family, the Search service, `DOTNET_DiagnosticPorts=<user temporary directory>/darkspyre-diag-<hash>,nosuspend`, the
-hash being the first 16 hex digits of the scratch path's SHA-256. The service never waits for a tool; its runtime
-connects whenever one listens on that path, which `ps -E` shows:
-`dotnet-counters collect --diagnostic-port <path> --counters System.Runtime`. The directory is private to the user,
-as the runtime's own socket is. Temporary files stay in the scratch folder.
+family, the Search service, `DOTNET_DiagnosticPorts=<PluginData>/service/diag,nosuspend`. The service never waits for
+a tool; its runtime connects whenever one listens on that path:
+`dotnet-counters collect --diagnostic-port <PluginData>/service/diag --counters System.Runtime`. The port stays under
+Plugin data because whoever listens on it controls the service's diagnostics: an application's command sandbox denies
+that folder, so the tool runs outside the sandbox. A Plugin data path that puts the port past the 104-byte socket
+address has no diagnostic connection. Temporary files stay in the scratch folder.
 
 [Local service contracts and lifecycle](docs/local-services.md) describes the wire, installation and
 ownership behavior. The [shared service design](https://darkspyre.atlassian.net/browse/DSA-855) records this boundary.

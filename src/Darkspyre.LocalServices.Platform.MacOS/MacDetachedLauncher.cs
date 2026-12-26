@@ -51,14 +51,11 @@ public static class MacDetachedLauncher
         List<string> variables = [
             $"HOME={spec.UserHome}", $"TMPDIR={spec.ScratchDirectory}/", "PATH=/usr/bin:/bin:/usr/sbin:/sbin", "LANG=en_US.UTF-8"];
         // The .NET runtime puts its diagnostic socket in TMPDIR, and Search's scratch folder under Plugin data is too long
-        // for Darwin's 104-byte socket address. Its runtime also connects to a short port that a diagnostic tool listens on,
-        // in the user's private temporary directory. nosuspend: start never waits for a tool.
+        // for Darwin's 104-byte socket address. Its runtime also connects to a shorter port beside that folder, where a
+        // diagnostic tool listens. The port must stay under Plugin data: a sandboxed command cannot write there, and so
+        // cannot listen for the service. nosuspend: start never waits for a tool.
         if (spec.Arguments is ["--family", nameof(ServiceFamily.Memory), ..])
-        {
-            string port = Path.Combine(MacNative.UserTemporaryDirectory(), "darkspyre-diag-"
-                + Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(spec.ScratchDirectory)))[..16]);
-            variables.Add($"DOTNET_DiagnosticPorts={port},nosuspend");
-        }
+            variables.Add($"DOTNET_DiagnosticPorts={Path.Combine(Path.GetDirectoryName(spec.ScratchDirectory)!, "diag")},nosuspend");
         if (packagePin is not null)
         {
             variables.Add($"{MacServiceFileSystem.InheritedPinVariable}={MacServiceFileSystem.InheritedPinDescriptor}");
