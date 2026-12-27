@@ -978,6 +978,8 @@ one primitive ingress/pump. A connection attaches its copied issued binding and 
 publication update; explicit withdrawal/close removes only that issued route. The process owner calls
 `CompleteProcessTelemetryAsync` after joining its control hosts. One host's disposal never closes another host's pump.
 `ServiceRequestContext.Timing` observes receipt, true body completion and actual handler start/end on the service clock.
+`ServiceControlHost.RequestStoppedBeforeHandler` hands a service the same timing for a request stopped before its handler
+starts, so it can log one that never reached it.
 The handler's existing settlement publishes only copied intervals and a fixed outcome before result-body transport;
 Search's domain dispatcher does not duplicate those boundaries. Missing transport/binding or an explicitly unbound
 scope produces no owned server notice. It never delays, retries or changes ordinary request work.

@@ -45,6 +45,15 @@ public sealed partial class ServiceControlHost
     private readonly string stagingPath;
 
     /// <summary>
+    /// Raised when a request is stopped before its handler starts, such as one cancelled while its body was still
+    /// arriving, with its operation and the timing reached, for the service's own logging. It is raised before the
+    /// request's result is sent. <see cref="ServiceRequestTiming.BodyReady"/> is null while the body is incomplete.
+    /// </summary>
+    /// <gotcha>A subscriber runs on the request's path, so it must not block or throw. A request whose connection closes
+    /// while it waits is not reported.</gotcha>
+    public event Action<string, ServiceRequestTiming>? RequestStoppedBeforeHandler;
+
+    /// <summary>
     /// Publishes an invalidation on existing subscriber transports. A connection that ends while it is being sent the
     /// event misses it; the others still receive it.
     /// </summary>
@@ -138,6 +147,8 @@ public sealed partial class ServiceControlHost
                 {
                     result = new(ServiceResultStatus.Cancelled);
                     PublishRequestTiming(incoming, lease.Request, null, TelemetryOutcome.Cancelled);
+                    this.RequestStoppedBeforeHandler?.Invoke(lease.Request.Operation,
+                        new(incoming.Received, incoming.BodyReady, null, null));
                 }
                 else
                 {
