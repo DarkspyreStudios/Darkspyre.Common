@@ -61,17 +61,17 @@ internal sealed class ServiceBodyTransfer : IDisposable
             }
             long total = input.Length - input.Position;
             using IncrementalHash digest = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
-            byte[] buffer = new byte[ServiceProtocol.MaximumChunkBytes];
             long sent = 0;
             int sequence = 0;
             do
             {
-                int count = (int)Math.Min(buffer.Length, total - sent);
-                await input.ReadExactlyAsync(buffer.AsMemory(0, count), token).ConfigureAwait(false);
-                digest.AppendData(buffer.AsSpan(0, count));
-                sent += count;
+                // Each chunk is read into an array of its own size, which the message then carries.
+                byte[] data = new byte[(int)Math.Min(ServiceProtocol.MaximumChunkBytes, total - sent)];
+                await input.ReadExactlyAsync(data, token).ConfigureAwait(false);
+                digest.AppendData(data);
+                sent += data.Length;
                 byte[]? final = sent == total ? digest.GetHashAndReset() : null;
-                await send(new BlobChunkMessage(epoch, requestId, transferId, sequence++, total, buffer[..count], final), token).ConfigureAwait(false);
+                await send(new BlobChunkMessage(epoch, requestId, transferId, sequence++, total, data, final), token).ConfigureAwait(false);
             } while (sent < total);
         }
         finally { buffered?.Dispose(); }

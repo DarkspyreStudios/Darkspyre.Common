@@ -78,7 +78,7 @@ public sealed partial class ServiceControlHost
                 {
                     string path = Path.Combine(this.stagingPath, $"{Guid.NewGuid():N}.body");
                     var body = new ServiceBodyTransfer(transferId, new FileStream(path, FileMode.CreateNew,
-                        FileAccess.ReadWrite, FileShare.None, ServiceProtocol.MaximumChunkBytes,
+                        FileAccess.ReadWrite, FileShare.None, bufferSize: 0,
                         FileOptions.Asynchronous | FileOptions.DeleteOnClose));
                     var incoming = new IncomingRequest(body, received, connection.TelemetryIngress);
                     connection.Requests.Add(request.RequestId, incoming);
